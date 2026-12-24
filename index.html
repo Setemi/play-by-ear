@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play by ear</title>
+<meta name="claude:search" content="A piano course for two adult beginners who want to play songs by ear. It covers all twelve major keys and their minor partners. It has a Foundations page with an interactive circle of fifths and a map of eight stages. Songs are learned in their original key in six steps, left hand, right hand, together, fuller, full speed, smoother voicing. Each day has an ear warm-up, a left-hand drill, a chord loop, a tune and a real song, with an on-screen piano. A light page with a navy and amber study-hub look, a sidebar of stages and a black piano keyboard at the bottom. Also known as an ear training or play by ear piano app.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Instrument+Sans:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:#edf2f8;--panel:#fff;--ink:#0f1d2b;--mut:#4d5d6e;--line:#d3dde8;--soft:#e4ecf5;--act:#1d5a86;--act2:#0f3f63;--actsoft:#dceaf6;--felt:#1d5a86;--hero:#e3eef9;--rail:#f8fbfe;--amber:#b8740a;--ambersoft:#fdf0d8;--teal:#0d8578;--coral:#cf5a33;--violet:#6b4fc8;--slate:#4a6178;--ok:#11845a;--oksoft:#d5f0e3;--bad:#c0392f;--hit:#f2b552;--lac:#0f1d2b;--shadow:0 1px 2px rgba(15,36,56,.06),0 6px 18px rgba(15,36,56,.06);--h6:#a2650a;--lhc:#1d5a86;--rhc:#9a6700}@media (prefers-color-scheme:dark){:root{--bg:#0b131c;--panel:#132030;--ink:#e6eef6;--mut:#9db0c3;--line:#253547;--soft:#1a2a3b;--act:#6db3e8;--act2:#a9d4f5;--actsoft:#183650;--felt:#6db3e8;--hero:#16304a;--rail:#0f1a26;--amber:#f2b552;--ambersoft:#3a2a10;--teal:#4fd6c4;--coral:#ff9a76;--violet:#b3a1ff;--slate:#a7bbcf;--ok:#4fd39a;--oksoft:#123426;--bad:#ff8f84;--h6:#f2b552;--lhc:#7cc0f0;--rhc:#f2c14e}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:260px minmax(0,1fr);grid-template-areas:"top top" "side main" "dock dock";overflow:hidden}
+#top{grid-area:top;display:none;align-items:center;gap:12px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+#top b{font:800 18px "Bricolage Grotesque","Instrument Sans",sans-serif;color:var(--act2)}#menu{min-height:40px;min-width:40px;border:1px solid var(--line);background:var(--panel);border-radius:8px;font-size:18px}
+#side{grid-area:side;background:var(--rail);border-right:1px solid var(--line);overflow-y:auto;padding:14px 10px 20px}
+.brand{padding:6px 10px 14px}.brand span{display:block}.brand b{display:block;font:800 22px/1.1 "Bricolage Grotesque","Instrument Sans",sans-serif;color:var(--act2)}
+#side h6{margin:14px 10px 4px;font:800 11px/1.3 "Instrument Sans",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--h6)}
+.si{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;border-radius:7px;padding:7px 10px;min-height:36px;font:600 13.5px/1.4 "Instrument Sans",sans-serif;color:var(--ink);cursor:pointer}
+.si:hover{background:var(--soft)}.si[aria-current=page]{background:var(--actsoft);color:var(--act2)}
+.stg .si{padding:6px 10px}.stg .num{width:22px;height:22px;border-radius:50%;background:var(--soft);display:grid;place-content:center;font:700 11px "JetBrains Mono",monospace;flex:none}.stg.past .num{background:var(--ok);color:#fff}.stg.now .num{background:var(--act);color:#fff}
+.stg .tt{flex:1}.stg .bar{width:34px;height:4px;border-radius:2px;background:var(--line);overflow:hidden;flex:none}.stg .bar i{display:block;height:100%;background:var(--act)}
+.lessons{padding:2px 0 6px 18px}.ls{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:0;background:none;padding:5px 10px;font:500 13px/1.35 "Instrument Sans",sans-serif;color:var(--mut);border-radius:6px;cursor:pointer}.ls:hover{background:var(--soft)}.ls.done{color:var(--ink)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line);flex:none;margin:4px 6px 0 0}.ls.done .dot{box-shadow:inset 0 0 0 2px var(--panel)}.dot.amber{background:var(--amber)}.dot.accent{background:var(--act)}.dot.teal{background:var(--teal)}.dot.coral{background:var(--coral)}.dot.violet{background:var(--violet)}.seg.violet{background:var(--violet)}.step.violet{border-top-color:var(--violet)}.ls.more{color:var(--act);font-weight:600}.ls:not(.done) .dot{opacity:.45}
+main{grid-area:main;overflow-y:auto;padding:clamp(18px,3vw,36px) max(16px,3.5vw) 40px}
+main>div{max-width:960px;margin:auto}
+h1{font:800 clamp(28px,3.6vw,40px)/1.15 "Bricolage Grotesque","Instrument Sans",sans-serif;letter-spacing:-.02em;color:var(--act2);margin:0 0 10px;text-wrap:balance}
+h2{font:700 20px/1.25 "Bricolage Grotesque","Instrument Sans",sans-serif;letter-spacing:-.01em;margin:30px 0 10px;color:var(--act2)}
+p{max-width:68ch;margin:0 0 12px}.mut{color:var(--mut)}small,.sm{font-size:13px}
+.read{font:17px/1.65 "Source Serif 4",Georgia,serif;max-width:68ch}.read p{margin:0 0 14px}
+.eyebrow{font:800 11px/1.3 "Instrument Sans",sans-serif;letter-spacing:.1em;text-transform:uppercase;margin:0 0 6px;color:var(--act)}.eyebrow.amber,.amber{color:var(--amber)}.eyebrow.teal{color:var(--teal)}.eyebrow.coral{color:var(--coral)}.eyebrow.violet{color:var(--violet)}.eyebrow.accent{color:var(--act)}
+.callout{background:var(--ambersoft);border-radius:12px;padding:14px 16px;margin:14px 0}.callout p:last-child{margin:0}
+.crumb{font:600 13.5px/1.4 "Instrument Sans",sans-serif;color:var(--mut);margin:0 0 10px}.crumb a{color:var(--act);cursor:pointer;text-decoration:none}.crumb a:hover{text-decoration:underline}
+.stagebar{display:flex;gap:4px;margin:0 0 18px;position:sticky;top:-18px;background:var(--bg);padding:6px 0;z-index:2}.seg{flex:1;height:10px;border-radius:5px;border:0;background:var(--line);padding:0;min-height:10px;cursor:pointer;opacity:.55}.seg.done{opacity:1}.seg.amber{background:var(--amber)}.seg.accent{background:var(--act)}.seg.teal{background:var(--teal)}.seg.coral{background:var(--coral)}.seg.cur{outline:2px solid var(--ink);outline-offset:2px;opacity:1}
+button,input,select,textarea{font:inherit;color:inherit}button,input,select{min-height:44px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 16px;touch-action:manipulation;box-shadow:var(--shadow)}
+button:hover{border-color:var(--act)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--act);outline-offset:2px}
+.go{background:var(--act);border-color:var(--act);color:#fff;font-weight:700}.go:hover{background:var(--act2)}.ghost{background:transparent;box-shadow:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.list{display:grid;gap:8px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.item b{font:700 16px/1.3 "Bricolage Grotesque","Instrument Sans",sans-serif}.item p{margin:0;grid-column:1}.item>.end{grid-column:2;grid-row:1/span 2;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.done>b::after,.item.done b::after{content:" ✓";color:var(--ok)}
+.ans button{min-width:64px;min-height:62px;font-size:20px;font-weight:700;line-height:1.1}.ans small{display:block;font-weight:400;font-size:12.5px}
+.slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:18px 0;max-width:640px}
+.slots div{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-height:84px;display:grid;place-content:center;text-align:center;font-size:24px;font-weight:700;line-height:1.15;box-shadow:var(--shadow)}
+.slots small{font-weight:400;font-size:12.5px}.slots .now{background:var(--hit);color:#0f1d2b;border-color:var(--hit)}.slots .cur{border-color:var(--act);border-width:2px}
+#say{min-height:3.2em;font-size:17px}.good{color:var(--ok);font-weight:700}
+.dots{display:flex;gap:6px;margin:0 0 16px}.dots i{height:6px;flex:1;max-width:56px;border-radius:3px;background:var(--line)}.dots .y{background:var(--ok)}.dots .n{background:var(--hit)}
+input[type=text],textarea{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:8px 12px;width:min(100%,360px)}
+select{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:8px 10px}
+label{display:block;margin:12px 0 4px;font-weight:600}
+a{color:var(--act)}
+.hero{background:var(--hero);border-left:6px solid var(--amber);border-radius:12px;padding:22px 24px 18px;margin:0 0 22px}
+.hero h1{margin:2px 0 8px}.hero p{color:var(--ink)}.hero .lang{color:var(--mut);font-style:italic}.hero .mut2{color:var(--mut)}
+.prog{display:flex;gap:5px;margin:14px 0 16px;max-width:520px}.prog i{flex:1;height:8px;border-radius:4px;background:var(--line)}.prog .y{background:var(--ok)}.prog .c{background:var(--amber)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:10px;margin:12px 0}
+.card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:16px 16px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--act);min-height:132px;line-height:1.35}
+.card b{font:700 16px/1.3 "Bricolage Grotesque","Instrument Sans",sans-serif}.card span{color:var(--mut);font-size:14px}.card small{margin-top:auto;color:var(--act);font-weight:700;font-family:"JetBrains Mono",monospace;font-size:11px}.card .ic{width:30px;height:30px;color:var(--act)}.card .ic svg{width:100%;height:100%}
+.card[data-part=ear],.card[data-part=listen]{border-top-color:var(--amber)}.card[data-part=ear] .ic,.card[data-part=listen] .ic{color:var(--amber)}.card[data-part=left],.card[data-part=loop]{border-top-color:var(--teal)}.card[data-part=left] .ic,.card[data-part=loop] .ic{color:var(--teal)}.card[data-part=song],.card[data-part=tune],.card[data-part=apart]{border-top-color:var(--coral)}.card[data-part=song] .ic,.card[data-part=tune] .ic,.card[data-part=apart] .ic{color:var(--coral)}.card[data-part=found]{border-top-color:var(--violet)}.card[data-part=found] .ic{color:var(--violet)}
+.card.next{box-shadow:0 0 0 2px var(--act),var(--shadow)}.card .tag,.step .tag{position:absolute;top:10px;right:10px;font:800 11px/1 "Instrument Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;background:var(--amber);color:#fff;padding:5px 8px;border-radius:999px;font-style:normal}
+.card:hover{border-color:var(--act)}.card.done{background:var(--soft)}.card.done b::after{content:" ✓";color:var(--ok)}.card:disabled{opacity:.5}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 32px}
+.todo{padding:0 0 0 22px;margin:0}.todo li{margin:6px 0}.chips{display:flex;flex-wrap:wrap;gap:8px}.chips span{background:var(--soft);border-radius:999px;padding:6px 12px;font-size:14px}
+.mhero{background:var(--hero);border-left:6px solid var(--amber);border-radius:12px;padding:20px 24px 14px;margin:0 0 16px}
+.track{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px;margin:0 0 24px}.step{position:relative;text-align:left;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--act);border-radius:12px;padding:14px 14px 12px;box-shadow:var(--shadow)}.step b{display:block;font:700 16px "Bricolage Grotesque","Instrument Sans",sans-serif}.step span{color:var(--mut);font-size:13px}.step.amber{border-top-color:var(--amber)}.step.teal{border-top-color:var(--teal)}.step.coral{border-top-color:var(--coral)}.step.done b::after{content:" ✓";color:var(--ok)}
+.flow{position:relative;margin:18px 0}.flow .node{display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;padding:10px 0 12px;position:relative}
+.flow .node::before{content:"";position:absolute;left:19px;top:0;bottom:0;width:2px;background:var(--line)}
+.flow .num{width:40px;height:40px;border-radius:50%;background:var(--panel);border:2px solid var(--line);display:grid;place-content:center;font:800 16px "JetBrains Mono",monospace;position:relative;z-index:1}
+.flow .past .num{background:var(--ok);border-color:var(--ok);color:#fff}.flow .now .num{background:var(--act);border-color:var(--act);color:#fff;box-shadow:0 0 0 6px var(--actsoft)}
+.flow .body{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;box-shadow:var(--shadow)}.flow .now .body{border-color:var(--act)}.flow .body p{margin:4px 0}
+.flow summary{cursor:pointer;list-style:none;display:flex;gap:8px 12px;flex-wrap:wrap;align-items:baseline}.flow summary::-webkit-details-marker{display:none}.flow summary b{font:700 17px "Bricolage Grotesque","Instrument Sans",sans-serif}.flow details:not([open]) summary::after{content:'More';color:var(--act);font-size:13px;margin-left:auto}
+.flow .lvl{display:flex;gap:6px 14px;align-items:baseline;flex-wrap:wrap;margin:18px 0 4px;padding:10px 16px;border-radius:12px;background:var(--act2);color:#fff;position:relative;z-index:1}.flow .lvl b{font:700 16px "Bricolage Grotesque","Instrument Sans",sans-serif}.flow .lvl span{opacity:.9;font-size:14px}
+.bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0}.bars span{display:block;font-size:12px;color:var(--mut)}.bars em{font-style:normal;display:block;margin-bottom:3px;font-family:"JetBrains Mono",monospace;font-size:11px}.bars i{display:block;height:6px;border-radius:3px;background:var(--act);min-width:2px}
+button.sm{min-height:36px;padding:4px 12px;font-size:14px}button.sel{border-color:var(--act);background:var(--actsoft);font-weight:700}
+.jump{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.jump a{text-decoration:none;background:var(--panel);border:1px solid var(--line);padding:6px 12px;border-radius:999px;font-size:14px}
+section{margin:30px 0}
+.lh{color:var(--lhc);font-weight:700}.rh{color:var(--rhc);font-weight:700}
+.lg{margin-left:10px;white-space:nowrap}.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 4px 0 8px}.lg .l{background:#4f9bd9}.lg .r{background:var(--hit)}.lg .m{background:#cf5a33;border-radius:50%}
+#dock{grid-area:dock;background:var(--lac);border-top:6px solid var(--amber);padding:0 max(10px,env(safe-area-inset-left)) 8px}
+#bar{display:flex;gap:4px 10px;align-items:center;color:#e6eef6;font-size:13.5px;padding:4px 6px;flex-wrap:wrap}
+#bar span{margin-right:auto}#bar label span{margin:0}.vsel{min-height:34px;padding:2px 6px;font-size:14px;background:#1b2430;color:#fff;border-color:#555;border-radius:6px}#bar button{background:none;border:0;color:#fff;padding:0 8px;min-height:40px;text-decoration:underline;text-underline-offset:3px;box-shadow:none}
+#kw{overflow-x:auto;scrollbar-width:none}#kb{position:relative;height:clamp(110px,19vh,170px);min-width:860px;max-width:1240px;margin:auto;user-select:none;-webkit-user-select:none}
+.k{position:absolute;top:0;border-radius:0 0 6px 6px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;font-size:13px;font-weight:700;line-height:1.15;text-align:center;touch-action:pan-x;cursor:pointer;white-space:pre-line}
+.w{height:100%;background:#fdfaf8;color:#4a3d40;border:1px solid #0f1d2b}.b{height:62%;background:#1b2430;color:#fff;z-index:2;border:1px solid #000;font-size:11px}
+.k.on{background:var(--hit);color:#0f1d2b}.k.onl{background:#4f9bd9;color:#0b1a28}.b.onl{background:#2b6fa8;color:#fff}.k.dn{background:#e9c9ce}.b.dn{background:#7d2a3b}
+.k.mid::before{content:'';position:absolute;top:10px;left:50%;width:7px;height:7px;border-radius:50%;background:#cf5a33;transform:translateX(-50%)}
+.k.nx{box-shadow:inset 0 0 0 3px #6b6b6b;outline:2px dashed #6b6b6b;outline-offset:-6px}.b.nx{box-shadow:inset 0 0 0 3px #bbb;outline:2px dashed #bbb;outline-offset:-6px}
+[hidden]{display:none!important}
+.skillmap{width:1440px;max-width:none;display:block;font:600 12.5px "Instrument Sans",sans-serif}.skillmap .ln{font:800 11px "Instrument Sans",sans-serif;letter-spacing:.1em;text-transform:uppercase}.skillmap .ln.violet{fill:var(--violet)}.skillmap .ln.accent{fill:var(--act)}.skillmap .ln.teal{fill:var(--teal)}.skillmap .ln.coral{fill:var(--coral)}
+.skillmap .sh{font:700 11px "JetBrains Mono",monospace;fill:var(--mut)}.skillmap .sh.cur{fill:var(--act)}
+.skillmap .sk rect{fill:var(--panel);stroke:var(--line);stroke-width:1.5}.skillmap .sk text{fill:var(--ink)}.skillmap .sk.violet rect{stroke:var(--violet)}.skillmap .sk.accent rect{stroke:var(--act)}.skillmap .sk.teal rect{stroke:var(--teal)}.skillmap .sk.coral rect{stroke:var(--coral)}
+.skillmap .sk.done.violet rect{fill:var(--violet)}.skillmap .sk.done.accent rect{fill:var(--act)}.skillmap .sk.done.teal rect{fill:var(--teal)}.skillmap .sk.done.coral rect{fill:var(--coral)}.skillmap .sk.done text{fill:#fff}.skillmap .tick{fill:var(--ok);stroke:#fff;stroke-width:1.5}
+.skillmap .sk.cur rect{stroke-width:3}.skillmap .sk:hover rect{filter:brightness(1.05)}
+.sic{width:18px;height:18px;flex:none;color:var(--mut)}.sic svg{width:100%;height:100%}.si[aria-current=page] .sic{color:var(--act)}
+.pback{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:4px 12px 4px 8px;margin:0 0 12px;font-weight:600;color:var(--act);background:var(--panel);box-shadow:none}.pback svg{width:18px;height:18px}
+#tback,#menu{min-height:40px;min-width:40px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:0;display:grid;place-content:center;box-shadow:none}#tback svg,#menu svg{width:22px;height:22px}#tback:disabled{opacity:.35}
+.pw{display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:6px;opacity:.35}.wave rect{fill:var(--hit);transform-origin:center;transform:scaleY(.4)}body.playing .pw{opacity:1}
+@media(prefers-reduced-motion:no-preference){body.playing .wave rect{animation:wv .9s ease-in-out infinite alternate}.wave rect:nth-child(2){animation-delay:.15s}.wave rect:nth-child(3){animation-delay:.3s}.wave rect:nth-child(4){animation-delay:.45s}@keyframes wv{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+.card,.item,.step{transition:transform .15s,box-shadow .15s,border-color .15s}.card:hover,.step:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(15,36,56,.12)}
+.prog i,.stg .bar i,.bars i{transition:width .6s ease}
+.slots .now{animation:pop .25s ease}@keyframes pop{from{transform:scale(.96)}to{transform:scale(1)}}
+.k{transition:background .08s}.k.on,.k.onl{animation:press .12s ease}@keyframes press{from{transform:translateY(2px)}to{transform:none}}
+#v>*{animation:fade .25s ease}@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.good{animation:glow .6s ease}@keyframes glow{from{background:var(--oksoft)}to{background:transparent}}}
+@media(max-width:900px){body{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "main" "dock"}#top{display:flex}#side{position:fixed;inset:57px 0 0 0;z-index:20;width:min(320px,85vw);transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 0 100vmax rgba(0,0,0,0)}body.nav-open #side{transform:none;box-shadow:0 0 0 100vmax rgba(15,29,43,.35)}}
+@media(prefers-reduced-motion:reduce){#side{transition:none}.k{transition:none}}
+@media(max-height:560px){#kb{height:100px}}
+</style></head><body>
+<div id="top"></div>
+<aside id="side"></aside>
+<main id="main"><div id="v"></div></main>
+<div id="dock"><div id="bar"><span id="inp"></span><button id="mic">Let the app hear my piano</button><label style="margin:0;font-weight:400"><span id="vcl">Sound</span> <select id="vc" class="vsel"></select></label><label style="margin:0;font-weight:400;display:flex;align-items:center;gap:5px"><input type="checkbox" id="sp" style="min-height:18px;width:18px;accent-color:#f2b552">Split</label><label id="vlw" style="margin:0;font-weight:400" hidden>Left <select id="vl" class="vsel"></select></label><button id="lab"></button></div><div id="kw"><div id="kb"></div></div></div>
+<script src="content.js"></script>
+<script src="app.js"></script>
+</body></html>
