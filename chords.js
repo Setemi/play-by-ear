@@ -55,11 +55,17 @@ function analyse(x,opt={}){const bt=beats(x,opt.bpm);const {C,B,fps}=chroma(x);c
   if(c1&&c2&&!same(c1,c2)&&first.every(i=>same(seq[i],c1))&&secondHalf.every(i=>same(seq[i],c2)))bars.push({t,beat:s,beats:2,r:c1.r,minor:c1.minor},{t:t+2*bt.beat,beat:s+2,beats:2,r:c2.r,minor:c2.minor});
   else{let top=null;for(const [k,v] of count)if(!top||v>top[1])top=[k,v];const c=seq[idx.find(i=>seq[i].r+(seq[i].minor?'m':'')===top[0])];bars.push({t,beat:s,beats:4,r:c.r,minor:c.minor})}}
  return {bpm:Math.round(bt.bpm*10)/10,beat:bt.beat,times:bt.times,key:K,seq,bars,down,sum:Array.from(sum)}}
-/* Song structure: cut the bars into 4-bar phrases and count the distinct progressions. */
+/* Song structure: cut the bars into 4-bar phrases, trying each of the four possible phrase starts, and group phrases that
+   match in at least three quarters of their boxes, so that a small variation does not make a new progression. */
 function structure(bars,unitBeats){const boxes=[];bars.forEach(x=>{for(let k=0;k<x.beats/unitBeats;k++)boxes.push({...x,first:k===0})});const perBar=4/unitBeats,L=4*perBar;const sig=x=>x.r+(x.minor?'m':'');
- const phrases=[];for(let i=0;i+L<=boxes.length;i+=L)phrases.push({start:i,boxes:boxes.slice(i,i+L),key:boxes.slice(i,i+L).map(sig).join(' ')});
- const groups=new Map();phrases.forEach((p,i)=>{if(!groups.has(p.key))groups.set(p.key,{key:p.key,boxes:p.boxes,count:0,where:[]});const g=groups.get(p.key);g.count++;g.where.push(i)});
- return {boxes,phrases,progressions:[...groups.values()].sort((a,b)=>b.count-a.count||a.where[0]-b.where[0])}}
+ const build=off=>{const phrases=[];for(let i=off*perBar;i+L<=boxes.length;i+=L)phrases.push({start:i,boxes:boxes.slice(i,i+L),sigs:boxes.slice(i,i+L).map(sig)});
+  const groups=[];phrases.forEach((p,i)=>{let g=groups.find(g=>g.sigs.filter((s,k)=>s===p.sigs[k]).length>=Math.ceil(L*.75));if(!g){g={sigs:p.sigs,boxes:p.boxes,count:0,where:[],members:[]};groups.push(g)}g.count++;g.where.push(i);g.members.push(p);p.group=g});
+  // the group's chords are the most common chord in each box across its members
+  groups.forEach(g=>{g.boxes=g.boxes.map((_,k)=>{const c={};g.members.forEach(m=>{const s=m.sigs[k];c[s]=(c[s]||0)+1});const top=Object.entries(c).sort((a,b)=>b[1]-a[1])[0][0];return g.members.map(m=>m.boxes[k]).find(b=>sig(b)===top)});g.sigs=g.boxes.map(sig);g.key=g.sigs.join(' ')});
+  const score=groups.reduce((s,g)=>s+g.count*g.count,0);return {off,phrases,groups,score}};
+ let best=null;for(let off=0;off<4;off++){const r=build(off);if(!best||r.score>best.score)best=r}
+ const progressions=best.groups.sort((a,b)=>b.count-a.count||a.where[0]-b.where[0]);best.phrases.forEach(p=>{p.key=p.group.key});
+ return {boxes,phrases:best.phrases,progressions,off:best.off}}
 const api={analyse,structure,beats,chroma,key,viterbi,TEMPL};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.CH=api;
 })(typeof window!=='undefined'?window:globalThis);
