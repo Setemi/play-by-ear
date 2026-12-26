@@ -143,29 +143,32 @@ function pitch(x,sr,thr=.004){const N=x.length;let e=0;for(let i=0;i<N;i++)e+=x[
  /* The whole piano, A0 to C8. The period is found even when a laptop microphone loses the low fundamental, because the overtones repeat at the same period. */
  const lo=Math.floor(sr/4300),hi=Math.min(Math.floor(sr/26),N>>1),W=N-hi,r=new Float32Array(hi+2);let mx=0;
  for(let L=lo;L<=hi;L++){let a=0,b=0,c=0;for(let i=0;i<W;i+=L>400?4:2){const p=x[i],q=x[i+L];a+=p*q;b+=p*p;c+=q*q}r[L]=a/Math.sqrt(b*c+1e-9);}
- let L=lo;while(L<hi&&r[L]>.3)L++;for(let i=L;i<=hi;i++)mx=Math.max(mx,r[i]);if(mx<(rms>thr*3?.7:.8))return{rms,m:0};
+ let L=lo;while(L<hi&&r[L]>.3)L++;for(let i=L;i<=hi;i++)mx=Math.max(mx,r[i]);if(mx<(rms>thr*3?.8:.86))return{rms,m:0};
  for(let i=L+1;i<hi;i++)if(r[i]>mx*.93&&r[i]>=r[i-1]&&r[i]>=r[i+1]){const d=(r[i-1]-r[i+1])/(2*(r[i-1]-2*r[i]+r[i+1])||1);return{rms,m:69+12*Math.log2(sr/(i+d)/440)}}
  return{rms,m:0}}
 /* The microphone. The level and the note heard are shown beside "Listening", the quiet level of the room is measured so that the threshold suits it, and a microphone can be chosen. */
-let micId=null;try{micId=localStorage.getItem('pbe-mic')||null}catch(e){}
+let micId=null,sens=1;try{micId=localStorage.getItem('pbe-mic')||null;sens=+localStorage.getItem('pbe-sens')||1}catch(e){}
+/* Sensitivity: how far above the room's quiet a sound must be before the app tries to read a note from it. */
+const SENS={.4:'High',1:'Normal',2.5:'Low'};
 async function micList(){try{const d=await navigator.mediaDevices.enumerateDevices(),a=d.filter(x=>x.kind==='audioinput');const s=$('#micsel');if(!s)return;s.innerHTML=a.map((x,i)=>`<option value="${esc(x.deviceId)}" ${x.deviceId===micId||(!micId&&!i)?'selected':''}>${esc(x.label||'Microphone '+(i+1))}</option>`).join('');$('#micw').hidden=a.length<2}catch(e){}}
-async function micOn(){if(mic){mic.s.getTracks().forEach(t=>t.stop());clearInterval(mic.i);mic=null;$('#lvl').hidden=true;$('#micw').hidden=true;document.body.classList.remove('micon');inputs();return}
- audio();let s;try{s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:micId?{exact:micId}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}catch(e){$('#inp').innerHTML='<span class="ist">The microphone is not available here. Allow it in the browser, or use the keys below.</span>';return}
- const a=ac.createAnalyser();a.fftSize=8192;ac.createMediaStreamSource(s).connect(a);const x=new Float32Array(8192);let last=0,n=0,sent=0,env=0,floor=.002,peak=0,shown=0,heardOne=false,t0=performance.now(),said='';const bar=$('#lvl'),fill=$('#lvlf'),note=$('#lvln');bar.hidden=false;
+async function micOn(){if(mic){mic.s.getTracks().forEach(t=>t.stop());clearInterval(mic.i);mic=null;$('#lvl').hidden=true;$('#micw').hidden=true;$('#sensw').hidden=true;document.body.classList.remove('micon');inputs();return}
+ audio();let s;try{s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:micId?{exact:micId}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){$('#inp').innerHTML='<span class="ist">The microphone is not available here. Allow it in the browser, or use the keys below.</span>';return}
+ const a=ac.createAnalyser();a.fftSize=8192;ac.createMediaStreamSource(s).connect(a);const x=new Float32Array(8192);let last=0,n=0,sent=0,env=0,floor=.002,peak=0,shown=0,heardOne=false,fp=[],t0=performance.now(),said='';const bar=$('#lvl'),fill=$('#lvlf'),note=$('#lvln');bar.hidden=false;
  const i=setInterval(()=>{a.getFloatTimeDomainData(x);let e=0;for(let k=0;k<x.length;k+=2)e+=x[k]*x[k];const rms=Math.sqrt(e/(x.length/2));peak=Math.max(peak,rms);
   /* The room's quiet level: it follows a drop quickly and a rise slowly. The threshold sits well above it. */
-  floor=rms<floor?rms:Math.min(rms,floor*1.01+1e-5);const thr=Math.max(.0006,floor*2.2);
+  floor=rms<floor?rms:Math.min(rms,floor*1.01+1e-5);const thr=Math.max(.0025,floor*4)*sens;
   /* The bar shows the level against the threshold: the threshold sits a quarter of the way along, so that a faint sound still moves it. */shown=Math.max(Math.min(100,25*Math.log2(1+3*rms/thr)),shown*.85);fill.style.width=Math.round(shown)+'%';fill.classList.toggle('on',rms>thr);
   if(performance.now()<busy){last=sent=0;note.textContent='';return}const f=pitch(x,ac.sampleRate,thr);
   if(f.rms<thr||f.rms<env*.25)sent=0;const jump=f.rms>env*1.6;env=Math.max(f.rms,env*.93);
-  const m=f.m&&Math.abs(f.m-Math.round(f.m))<.38?Math.round(f.m):0;if(m&&m===last)n++;else{n=1;last=m}
+  const m=f.m&&Math.abs(f.m-Math.round(f.m))<.38?Math.round(f.m):0;/* A piano note holds its pitch exactly; a voice slides. The last readings must agree within a fifth of a semitone. */fp.push(f.m||0);if(fp.length>4)fp.shift();const steady=fp.length===4&&fp.every(v=>v&&Math.abs(v-fp[0])<.2);if(m&&m===last&&steady)n++;else if(m&&m===last)n=Math.min(n,3);else{n=1;last=m}
   if(m)note.textContent=NAME[m%12]+(Math.floor(m/12)-1);else if(rms<thr)note.textContent='';
-  if(jump&&n>3)sent=0;if(m&&n===3||m&&n>3&&!sent){if(m!==sent){sent=m;heard(m,'mic')}}
+  /* A note counts once the same pitch has held for four readings, about a fifth of a second, which lets speech, clicks and hiss pass by. */
+  if(jump&&n>4)sent=0;if(m&&n===4||m&&n>4&&!sent){if(m!==sent){sent=m;heard(m,'mic')}}
   /* After a few seconds, say plainly what the microphone is getting. */
   if(m)heardOne=true;const age=performance.now()-t0,msg=age<6000||heardOne?'':peak<floor*2.5?'nothing':'quiet';if(msg!==said){said=msg;const el=$('#inp .ist');if(el)el.textContent=msg==='nothing'?'The microphone hears nothing. In Windows, check which microphone is in use, or choose another one under Sound.':msg==='quiet'?'The microphone hears something, but only faintly. Turn the piano up, or bring the laptop closer to its speakers.':'Listening to your piano through the microphone.'}
-  },45);document.body.classList.add('micon');
+  },45);document.body.classList.add('micon');$('#sensw').hidden=false;
  mic={s,i};inputs();micList()}
-$('#mic').onclick=micOn;$('#micsel').onchange=async e=>{micId=e.target.value;try{localStorage.setItem('pbe-mic',micId)}catch(x){}if(mic){await micOn();await micOn()}};
+$('#mic').onclick=micOn;$('#micsel').onchange=async e=>{micId=e.target.value;try{localStorage.setItem('pbe-mic',micId)}catch(x){}if(mic){await micOn();await micOn()}};$('#senssel').innerHTML=Object.entries(SENS).map(([v,t])=>`<option value="${v}" ${+v===sens?'selected':''}>${t}</option>`).join('');$('#senssel').onchange=e=>{sens=+e.target.value;try{localStorage.setItem('pbe-sens',sens)}catch(x){}};
 
 /* ---- screens ---- */
 let clk=true;try{clk=localStorage.getItem('pbe-click')!=='0'}catch(e){}
