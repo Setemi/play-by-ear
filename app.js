@@ -116,7 +116,7 @@ const loopEv=(l,pat='block',clicks,o={})=>{const nb=o.bp||4;return l.flatMap((c,
 /* ---- the piano on screen ---- */
 /* The full 88 keys of a piano, A0 to C8. */
 const LO=21,HI=108,lit=new Map(),litL=new Map(),down=new Set(),near=new Set();const KB=$('#kb');let labels=true;
-(()=>{const W=[...Array(HI-LO+1)].map((_,i)=>LO+i).filter(m=>!NAME[m%12][1]),w=100/W.length;let i=0;for(let m=LO;m<=HI;m++){const b=!!NAME[m%12][1],e=document.createElement('div');e.className='k '+(b?'b':'w');e.dataset.m=m;if(b){e.style.left=(i*w-w*.31)+'%';e.style.width=w*.62+'%'}else{e.style.left=i*w+'%';e.style.width=w+'%';i++}if(m===60)e.classList.add('mid');KB.append(e)}})();
+(()=>{const W=[...Array(HI-LO+1)].map((_,i)=>LO+i).filter(m=>!NAME[m%12][1]),w=100/W.length;let i=0;for(let m=LO;m<=HI;m++){const b=!!NAME[m%12][1],e=document.createElement('div');e.className='k '+(b?'b':'w');e.dataset.m=m;if(b){e.style.left=(i*w-w*.35)+'%';e.style.width=w*.7+'%'}else{e.style.left=i*w+'%';e.style.width=w+'%';i++}if(m===60)e.classList.add('mid');KB.append(e)}})();
 const KE={};KB.querySelectorAll('.k').forEach(e=>KE[e.dataset.m]=e);
 function paint(){for(const m in KE){KE[m].classList.toggle('on',lit.has(+m));KE[m].classList.toggle('onl',litL.has(+m)&&!lit.has(+m));KE[m].classList.toggle('dn',down.has(+m));KE[m].classList.toggle('nx',near.has(+m))}}
 /* During a recall question the keys show only their names, because the numbers would give the answer away. */
