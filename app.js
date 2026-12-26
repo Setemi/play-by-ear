@@ -140,8 +140,9 @@ function inputs(){$('#inp').innerHTML='<span class="pw">'+IC.wave+'</span><span 
 (async()=>{try{const a=await navigator.requestMIDIAccess();const bind=()=>{midi=0;a.inputs.forEach(i=>{if(i.state==='disconnected'||/through/i.test(i.name||''))return;midi++;i.onmidimessage=e=>{const[s,n,v]=e.data;if((s&0xf0)===0x90&&v)heard(n,'midi');else if((s&0xf0)===0xb0&&n===64)pedal64(v>=64)}});inputs()};a.onstatechange=bind;bind()}catch(e){}})();
 /* Pitch by normalised autocorrelation: the first strong peak is the note. */
 function pitch(x,sr,thr=.004){const N=x.length;let e=0;for(let i=0;i<N;i++)e+=x[i]*x[i];const rms=Math.sqrt(e/N);if(rms<thr)return{rms,m:0};
- const lo=Math.floor(sr/1200),hi=Math.min(Math.floor(sr/60),N>>1),W=N-hi,r=new Float32Array(hi+2);let mx=0;
- for(let L=lo;L<=hi;L++){let a=0,b=0,c=0;for(let i=0;i<W;i+=2){const p=x[i],q=x[i+L];a+=p*q;b+=p*p;c+=q*q}r[L]=a/Math.sqrt(b*c+1e-9);}
+ /* The whole piano, A0 to C8. The period is found even when a laptop microphone loses the low fundamental, because the overtones repeat at the same period. */
+ const lo=Math.floor(sr/4300),hi=Math.min(Math.floor(sr/26),N>>1),W=N-hi,r=new Float32Array(hi+2);let mx=0;
+ for(let L=lo;L<=hi;L++){let a=0,b=0,c=0;for(let i=0;i<W;i+=L>400?4:2){const p=x[i],q=x[i+L];a+=p*q;b+=p*p;c+=q*q}r[L]=a/Math.sqrt(b*c+1e-9);}
  let L=lo;while(L<hi&&r[L]>.3)L++;for(let i=L;i<=hi;i++)mx=Math.max(mx,r[i]);if(mx<(rms>thr*3?.7:.8))return{rms,m:0};
  for(let i=L+1;i<hi;i++)if(r[i]>mx*.93&&r[i]>=r[i-1]&&r[i]>=r[i+1]){const d=(r[i-1]-r[i+1])/(2*(r[i-1]-2*r[i]+r[i+1])||1);return{rms,m:69+12*Math.log2(sr/(i+d)/440)}}
  return{rms,m:0}}
@@ -150,7 +151,7 @@ let micId=null;try{micId=localStorage.getItem('pbe-mic')||null}catch(e){}
 async function micList(){try{const d=await navigator.mediaDevices.enumerateDevices(),a=d.filter(x=>x.kind==='audioinput');const s=$('#micsel');if(!s)return;s.innerHTML=a.map((x,i)=>`<option value="${esc(x.deviceId)}" ${x.deviceId===micId||(!micId&&!i)?'selected':''}>${esc(x.label||'Microphone '+(i+1))}</option>`).join('');$('#micw').hidden=a.length<2}catch(e){}}
 async function micOn(){if(mic){mic.s.getTracks().forEach(t=>t.stop());clearInterval(mic.i);mic=null;$('#lvl').hidden=true;$('#micw').hidden=true;document.body.classList.remove('micon');inputs();return}
  audio();let s;try{s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:micId?{exact:micId}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:true}})}catch(e){$('#inp').innerHTML='<span class="ist">The microphone is not available here. Allow it in the browser, or use the keys below.</span>';return}
- const a=ac.createAnalyser();a.fftSize=4096;ac.createMediaStreamSource(s).connect(a);const x=new Float32Array(4096);let last=0,n=0,sent=0,env=0,floor=.002,peak=0,shown=0,heardOne=false,t0=performance.now(),said='';const bar=$('#lvl'),fill=$('#lvlf'),note=$('#lvln');bar.hidden=false;
+ const a=ac.createAnalyser();a.fftSize=8192;ac.createMediaStreamSource(s).connect(a);const x=new Float32Array(8192);let last=0,n=0,sent=0,env=0,floor=.002,peak=0,shown=0,heardOne=false,t0=performance.now(),said='';const bar=$('#lvl'),fill=$('#lvlf'),note=$('#lvln');bar.hidden=false;
  const i=setInterval(()=>{a.getFloatTimeDomainData(x);let e=0;for(let k=0;k<x.length;k+=2)e+=x[k]*x[k];const rms=Math.sqrt(e/(x.length/2));peak=Math.max(peak,rms);
   /* The room's quiet level: it follows a drop quickly and a rise slowly. The threshold sits well above it. */
   floor=rms<floor?rms:Math.min(rms,floor*1.01+1e-5);const thr=Math.max(.0006,floor*2.2);
