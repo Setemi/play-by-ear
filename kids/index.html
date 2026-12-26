@@ -1852,7 +1852,7 @@ async function askKey(pc,kind,mode,force){
   const also=black?' It is also called '+BK[pc].find(x=>x!==w)+'.':'';let ok=true,ms=0;
   if(kind==='find'){
     const z=force!==undefined?force:pick(['low','high',null]),fits=m=>m%12===pc&&(!z||ZONE[z](m)),art=/^[AEF]/.test(w)?'an ':'a ',where=z==='low'?'on the left side of the piano, where the low notes are':'on the right side of the piano, where the high notes are',text='Find '+art+w+(z?' '+where:', and play it')+'.';
-    q(text,kb(24,107));centerKb(z==='low'?43:z==='high'?81:62);await say(text);const t0=performance.now();let tries=0;
+    q(text,kb(21,108));centerKb(z==='low'?43:z==='high'?81:62);await say(text);const t0=performance.now();let tries=0;
     while(true){const m=await key1();if(!tries)ms=performance.now()-t0;
       if(fits(m))break;
       tries++;ok=false;if(mode==='test')break;
@@ -1863,7 +1863,7 @@ async function askKey(pc,kind,mode,force){
     if(mode!=='test'){hint(()=>false);if(mode==='lesson'||!ok)await fbSay('That is right. That is '+w+'.',200);else{setFb('That is right. That is '+w+'.');await nap(700)}}
   }else{
     const all=[];for(let m=lo;m<=hi;m++)if(m%12===pc)all.push(m);const m=pick(all);
-    q('What is this key called?',kb(24,107)+'<div class="answers">'+names.map(x=>'<button class="ans" style="min-width:64px;min-height:72px;padding:8px 14px" data-v="'+x+'"><span>'+x+'</span></button>').join('')+'</div>');centerKb(m);hint(x=>x===m);
+    q('What is this key called?',kb(21,108)+'<div class="answers">'+names.map(x=>'<button class="ans" style="min-width:64px;min-height:72px;padding:8px 14px" data-v="'+x+'"><span>'+x+'</span></button>').join('')+'</div>');centerKb(m);hint(x=>x===m);
     if(mode!=='test')note(m,0,.8);await say(mode==='lesson'?'Look at the lit key. What is it called?':'What is this key called?');const t0=performance.now();
     let v=await tap();ms=performance.now()-t0;ok=v===w;
     if(mode==='test'){}
@@ -1910,12 +1910,12 @@ Object.assign(L,{
    const v2=await secondTry(null,'That is not quite right. '+(up?'Say the letters in order, and stop just after '+l+'.':'Say the letters in order from C, and listen for the letter just before '+l+'.')+' The letters go C, D, E, F, G, A, B, and then C again. Now it is your turn to try again.');markAns(A,v2===A?'right':'show');
    if(v2===A)await fbSay(yes,300);else{hint(x=>x===m||x===n);note(n,0,.8);await fbSay(A+' is just to the '+(up?'right':'left')+' of '+l+'. '+WHERE[A],400)}return false}},
  '2.6':{name:'Name any key',strand:'Keys',after:'2.5',open:openKeys,async intro(){
-   q('Any key, anywhere.',kb(24,107));centerKb(62);
+   q('Any key, anywhere.',kb(21,108));centerKb(62);
    await show('Any key, anywhere.',0,'You know the pattern. Now you can name any white key on the whole piano, low or high. Look at the black keys beside it, and they will tell you its name.');
    for(const [m,t] of [[41,'Look at this key on the left side of the piano. It is just to the left of a group of three black keys, so it is F.'],[88,'Look at this key on the right side of the piano. It is just to the right of a group of two black keys, so it is E.']]){centerKb(m);hint(x=>x===m);lightKey(m,900);note(m,0,1);await show(letterOf(m%12)+'.',500,t)}
    hint(()=>false);await show('Now you try.',300,'Now it is your turn.');await askKey(2,'name','lesson')},
    async together(){
-   q('Name it with me.',kb(24,107));for(const [m,t,c] of [[45,'Look at the lit key. It is between the last two black keys of a group of three. What is it called? Say its name out loud.','That key is A. A sits between the last two black keys of the group of three.'],[95,'Look at this lit key. It is just to the right of a group of three black keys. What is it called? Say its name out loud.','That key is B. B is just to the right of the three black keys.']]){centerKb(m);hint(x=>x===m);note(m,0,.9);setPr('What is this key called?');await say(t);await nap(2000);await fbSay(c,500);setFb('')}
+   q('Name it with me.',kb(21,108));for(const [m,t,c] of [[45,'Look at the lit key. It is between the last two black keys of a group of three. What is it called? Say its name out loud.','That key is A. A sits between the last two black keys of the group of three.'],[95,'Look at this lit key. It is just to the right of a group of three black keys. What is it called? Say its name out loud.','That key is B. B is just to the right of the three black keys.']]){centerKb(m);hint(x=>x===m);note(m,0,.9);setPr('What is this key called?');await say(t);await nap(2000);await fbSay(c,500);setFb('')}
    hint(()=>false);await say('Now find some keys on both sides of the piano.');await askKey(7,'find','lesson','low');await askKey(4,'find','lesson','high')},
    async q(rev,i){if(!(i>0))this.seq=shuffle(WPC);const pc=i<7&&!rev?this.seq[i]:pickKey(WPC,this.last);this.last=pc;const ok=await askKey(pc,i%2?'find':'name','lesson');if(!ok)miss('2.6',letterOf(pc));return ok},
    done(r){return r>=9&&WPC.every(p=>keySure(K(),p))}},
