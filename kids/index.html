@@ -58,7 +58,7 @@ h2{font-size:24px;margin:0 0 10px;line-height:1.2}
 .rings{display:inline-flex;gap:6px;vertical-align:middle;margin-left:6px}
 .rings u{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--mute)}
 .rings u.f{background:var(--mute)}
-.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px;width:100%}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:24px;width:100%}
 .choice{border:2px solid var(--line);border-radius:32px;padding:0;background:var(--bg);text-align:left;overflow:hidden;display:grid;grid-template-rows:170px auto}
 .choice .art{background:var(--ebony);display:grid;place-items:center;overflow:hidden}
 .choice .art svg{width:100%;height:100%}
@@ -301,7 +301,7 @@ function kb(lo=48,hi=84,cls=''){
     h+='</div>';}
   return h+'</div></div>';
 }
-function centerKb(m=60){const w=main.querySelector('.kbw'),k=main.querySelector('.kb [data-m="'+m+'"]');if(w&&k)w.scrollLeft=k.offsetLeft-w.clientWidth/2+k.offsetWidth/2}
+function centerKb(m=60){const w=main.querySelector('.kbw'),k=main.querySelector('.kb [data-m="'+m+'"]');if(w&&k){const a=w.getBoundingClientRect(),b=k.getBoundingClientRect();w.scrollLeft+=b.left+b.width/2-a.left-a.width/2}}
 function hint(pred){main.querySelectorAll('.kb [data-m]').forEach(k=>k.classList.toggle('hint',pred(+k.dataset.m)))}
 function lightKey(m,ms=600){main.querySelectorAll('.kb [data-m="'+m+'"]').forEach(k=>{k.classList.add('on');setTimeout(()=>k.classList.remove('on'),ms)})}
 function ladder(ms){
@@ -1831,6 +1831,152 @@ async function bothAt(l,r){
 async function fixApart(tb,bb,b){const l=BP(bb[b]),r=TP(tb[b][0]);setPic(gstaff(tb,bb,{k:b*4,four:1}));hint(x=>x===l||x===r);
   await fbSay('At the start of the '+ORD[b]+' bar, one hand came before the other. Those two notes are lined up, so they go together. Press them at the same moment.');await bothAt(l,r);hint(()=>false)}
 STAGES[3].kr.push('3.7');STAGES[6].kr.push('6.6','6.7');
+/* ---------- every key on the keyboard: learn the pattern, drill the names, test them ---------- */
+const BK={1:['C sharp','D flat'],3:['D sharp','E flat'],6:['F sharp','G flat'],8:['G sharp','A flat'],10:['A sharp','B flat']},WPC=[0,2,4,5,7,9,11],BPC=[1,3,6,8,10];
+const SHARPS=BPC.map(p=>BK[p][0]),FLATS=BPC.map(p=>BK[p][1]);
+const letterOf=pc=>LETTER[WK.indexOf(pc)];
+const whereB=pc=>{const a=letterOf(pc-1),b=letterOf(pc+1);return 'This black key is between '+a+' and '+b+'. It is just to the right of '+a+', so it is '+BK[pc][0]+'. It is just to the left of '+b+', so it is also '+BK[pc][1]+'.'};
+const whereK=(pc,w)=>BLACK.has(pc)?(w.endsWith('sharp')?w+' is the black key just to the right of '+w[0]+'.':w+' is the black key just to the left of '+w[0]+'.'):WHERE[letterOf(pc)];
+/* the keys this child has been taught so far */
+function drillSet(){const l=lettersKnown();return WPC.filter(p=>l.includes(letterOf(p))).concat(seenIntro('4.6')?BPC:[])}
+const keyLog=pc=>{const k=K().keys||(K().keys={});return k[pc]||(k[pc]=[])};
+function keySure(k,pc){const x=((k.keys||{})[pc]||[]).slice(-3);return x.length===3&&x.every(e=>e[0])&&x.reduce((a,e)=>a+e[1],0)/3<=6000}
+function noteKey(pc,ok,ms){const x=keyLog(pc);x.push([ok?1:0,Math.min(20000,Math.round(ms))]);if(x.length>8)x.shift()}
+/* new and weak keys come up most; never the same key twice in a row */
+function pickKey(set,last){const w=set.filter(p=>p!==last||set.length===1).map(p=>{const n=((K().keys||{})[p]||[]).length;return [p,n===0?6:keySure(K(),p)?1:4]});let r=Math.random()*w.reduce((a,x)=>a+x[1],0);for(const [p,v] of w){r-=v;if(r<=0)return p}return w[w.length-1][0]}
+const ZONE={low:m=>m<=55,high:m=>m>=72};
+const HIW=()=>real()?({49:84,61:96,76:103}[+store.fam.keys]||107):107,LOW=()=>real()?({49:36,61:36,76:28}[+store.fam.keys]||24):24;
+/* one question about one key. mode: 'lesson' (clue, then correction), 'drill' (quick), 'test' (no help) */
+async function askKey(pc,kind,mode,force){
+  const black=BLACK.has(pc),lo=LOW(),hi=HIW(),names=black?pick([SHARPS,FLATS]):drillSet().filter(p=>!BLACK.has(p)).map(letterOf),w=black?names[BPC.indexOf(pc)]:letterOf(pc);
+  const also=black?' It is also called '+BK[pc].find(x=>x!==w)+'.':'';let ok=true,ms=0;
+  if(kind==='find'){
+    const z=force!==undefined?force:pick(['low','high',null]),fits=m=>m%12===pc&&(!z||ZONE[z](m)),art=/^[AEF]/.test(w)?'an ':'a ',where=z==='low'?'on the left side of the piano, where the low notes are':'on the right side of the piano, where the high notes are',text='Find '+art+w+(z?' '+where:', and play it')+'.';
+    q(text,kb(24,107));centerKb(z==='low'?43:z==='high'?81:62);await say(text);const t0=performance.now();let tries=0;
+    while(true){const m=await key1();if(!tries)ms=performance.now()-t0;
+      if(fits(m))break;
+      tries++;ok=false;if(mode==='test')break;
+      const right=m%12===pc;
+      if(right){await fbSay('You played '+w+', and that is the right name. Now find '+art+w+' '+where+'.');continue}
+      if(tries===1&&mode==='lesson'){await fbSay('You played '+keyName(m)+'. '+whereK(pc,w)+' Now it is your turn to try again.');continue}
+      let t=nearestOf(m,pc);if(z)while(!ZONE[z](t))t+=z==='low'?-12:12;while(t>hi)t-=12;while(t<lo)t+=12;centerKb(t);await teachKey(m,t,{word:w,why:whereK(pc,w)})}
+    if(mode!=='test'){hint(()=>false);if(mode==='lesson'||!ok)await fbSay('That is right. That is '+w+'.',200);else{setFb('That is right. That is '+w+'.');await nap(700)}}
+  }else{
+    const all=[];for(let m=lo;m<=hi;m++)if(m%12===pc)all.push(m);const m=pick(all);
+    q('What is this key called?',kb(24,107)+'<div class="answers">'+names.map(x=>'<button class="ans" style="min-width:64px;min-height:72px;padding:8px 14px" data-v="'+x+'"><span>'+x+'</span></button>').join('')+'</div>');centerKb(m);hint(x=>x===m);
+    if(mode!=='test')note(m,0,.8);await say(mode==='lesson'?'Look at the lit key. What is it called?':'What is this key called?');const t0=performance.now();
+    let v=await tap();ms=performance.now()-t0;ok=v===w;
+    if(mode==='test'){}
+    else if(ok){markAns(w,'right');if(mode==='lesson')await fbSay('That is right. That key is '+w+'.'+also,300);else{setFb('That is right. That key is '+w+'.'+also);await nap(900)}}
+    else{if(mode==='lesson'){v=await secondTry(null,black?'That is not quite right. Look at the white key just to the '+(w.endsWith('sharp')?'left':'right')+' of the lit key. Now it is your turn to try again.':'That is not quite right. Look at the black keys next to the lit key. Are they a group of two, or a group of three? Now it is your turn to try again.')}
+      markAns(w,v===w?'right':'show');await fbSay(v===w?'That is right. That key is '+w+'.'+also:'That key is '+w+'. '+whereK(pc,w),400)}
+  }
+  /* finding a key takes longer than naming one: eight seconds count like six */
+  noteKey(pc,ok,kind==='find'?ms*.75:ms);if(mode==='test')await say('Thank you.');return ok}
+const openKeys=()=>{const x=K().lessons['2.3'];return !!x&&(x.mastered||(x.okLv||'')[0]==='2'||STG()>=3)};
+const whiteRun=(a,b)=>{const r=[];for(let m=a;m<=b;m++)if(!BLACK.has(m%12))r.push(m);return r};
+Object.assign(L,{
+ '2.5':{name:'The keyboard pattern',strand:'Keys',open:openKeys,async intro(){
+   q('The keyboard is a pattern.',kb(36,84));centerKb(60);
+   await show('The keyboard is a pattern.',0,'A pattern is something that comes again and again. The keyboard is one pattern, and today you will see how it works.');
+   for(const [g,t] of [[[49,51],'Two.'],[[54,56,58],'Three.'],[[61,63],'Two.'],[[66,68,70],'Three.'],[[73,75],'Two.'],[[78,80,82],'Three.']]){hint(m=>g.includes(m));g.forEach(m=>lightKey(m,500));setPr(t);await nap(800)}
+   hint(()=>false);await show('Two, three, two, three.',300,'The black keys go two, three, two, three, all the way along the piano.');
+   setPr('C, D, E, F, G, A, B');await say('The white keys have a pattern too. There are only seven letters. Listen and look as I play them: C, D, E, F, G, A and B.');for(const m of whiteRun(48,59)){hint(x=>x===m);setPr(letterOf(m%12)+'.');note(m,0,.45);await nap(560)}
+   await show('Then the letters start again.',0,'After B, the same seven letters start again from C.');for(const m of whiteRun(60,72)){hint(x=>x===m);setPr(letterOf(m%12)+'.');note(m,0,.45);await nap(560)}
+   hint(()=>false);await show('Seven letters: A, B, C, D, E, F, G.',400,'Music only uses seven letters: A, B, C, D, E, F and G. There is no H. After G, the letters start again at A.');
+   hint(m=>m%12===2);await show('Every D looks the same.',0,'Because the pattern comes again and again, every D looks the same. Every D sits between two black keys. Listen to all of these Ds.');for(const m of [38,50,62,74]){lightKey(m,500);note(m,0,.6);await nap(650)}
+   hint(()=>false);await show('Know one part, and you know it all.',400,'So if you know the keys from one C to the next C, you know every white key on the piano.');
+   await show('Now you try.',300,'Now it is your turn.');await L['2.5'].q(true,0);
+   },
+   async together(){
+   q('Play the pattern.',kb(48,84));centerKb(66);hint(x=>x===60);await say('Now we play the pattern together. Start on C. Play each white key, one by one, to the next C. I will light each key for you. Say its letter as you play it.');
+   for(const m of whiteRun(60,72)){hint(x=>x===m);setPr('Play '+letterOf(m%12)+'.');await findQuiet(m)}
+   hint(()=>false);await fbSay('Well done. You played one whole pattern, from C to the next C.',300);setFb('');
+   setPr('Now with no lights.');await say('Now play the pattern again with no lights. Start on C, and say each letter.');for(const m of whiteRun(60,72)){await findQuiet(m)}
+   hint(()=>false);await fbSay('Well done. You know the whole pattern.',300);await threeOf(5,true)},
+   async q(rev,i){
+   const kind=['next','three','place'][i%3];
+   if(kind==='three')return threeOf(pick(WPC),false);
+   if(kind==='place'){const pc=pick(WPC),l=letterOf(pc),T={0:'just to the left of a group of two black keys',2:'between two black keys, in a group of two',4:'just to the right of a group of two black keys',5:'just to the left of a group of three black keys',7:'between the first two black keys, in a group of three',9:'between the last two black keys, in a group of three',11:'just to the right of a group of three black keys'}[pc];
+     q('Follow the clue.',kb(36,84));centerKb(60);await say('Find the white key '+T+', and play it.');let tries=0;
+     while(true){const m=await key1();if(m%12===pc){hint(()=>false);await fbSay('That is right. That is '+l+'. '+WHERE[l],300);return tries===0}
+       tries++;if(tries===1){miss('2.5','the place of '+l);const g=pc<=4?[1,3]:[6,8,10];hint(x=>g.includes(x%12));await fbSay('You played '+keyName(m)+'. I have lit every group of '+(pc<=4?'two':'three')+'. Find the white key '+T+'. Now it is your turn to try again.')}
+       else await teachKey(m,nearestOf(m,pc),{word:l,why:WHERE[l]})}}
+   const up=Math.random()<.5,pc=pick(WPC),m=pick([48,60].map(b=>b+pc).filter(x=>x>48)),n=diat(m,up?1:-1),A=letterOf(n%12),l=letterOf(pc);
+   q('Which letter is next?',kb(36,84)+'<div class="answers">'+LETTER.map(x=>'<button class="ans" style="min-width:64px;min-height:72px;padding:8px 14px" data-v="'+x+'"><span>'+x+'</span></button>').join('')+'</div>');centerKb(m);hint(x=>x===m);note(m,0,.8);
+   await say('The lit key is '+l+'. What is the white key just to its '+(up?'right':'left')+' called?');
+   const v=await tap(),ok=v===A,yes='That is right. '+A+' is just to the '+(up?'right':'left')+' of '+l+'.';if(!ok)miss('2.5','the letter '+(up?'after ':'before ')+l);
+   if(ok){markAns(A,'right');await fbSay(yes,300);return true}
+   const v2=await secondTry(null,'That is not quite right. '+(up?'Say the letters in order, and stop just after '+l+'.':'Say the letters in order from C, and listen for the letter just before '+l+'.')+' The letters go C, D, E, F, G, A, B, and then C again. Now it is your turn to try again.');markAns(A,v2===A?'right':'show');
+   if(v2===A)await fbSay(yes,300);else{hint(x=>x===m||x===n);note(n,0,.8);await fbSay(A+' is just to the '+(up?'right':'left')+' of '+l+'. '+WHERE[A],400)}return false}},
+ '2.6':{name:'Name any key',strand:'Keys',after:'2.5',open:openKeys,async intro(){
+   q('Any key, anywhere.',kb(24,107));centerKb(62);
+   await show('Any key, anywhere.',0,'You know the pattern. Now you can name any white key on the whole piano, low or high. Look at the black keys beside it, and they will tell you its name.');
+   for(const [m,t] of [[41,'Look at this key on the left side of the piano. It is just to the left of a group of three black keys, so it is F.'],[88,'Look at this key on the right side of the piano. It is just to the right of a group of two black keys, so it is E.']]){centerKb(m);hint(x=>x===m);lightKey(m,900);note(m,0,1);await show(letterOf(m%12)+'.',500,t)}
+   hint(()=>false);await show('Now you try.',300,'Now it is your turn.');await askKey(2,'name','lesson')},
+   async together(){
+   q('Name it with me.',kb(24,107));for(const [m,t,c] of [[45,'Look at the lit key. It is between the last two black keys of a group of three. What is it called? Say its name out loud.','That key is A. A sits between the last two black keys of the group of three.'],[95,'Look at this lit key. It is just to the right of a group of three black keys. What is it called? Say its name out loud.','That key is B. B is just to the right of the three black keys.']]){centerKb(m);hint(x=>x===m);note(m,0,.9);setPr('What is this key called?');await say(t);await nap(2000);await fbSay(c,500);setFb('')}
+   hint(()=>false);await say('Now find some keys on both sides of the piano.');await askKey(7,'find','lesson','low');await askKey(4,'find','lesson','high')},
+   async q(rev,i){if(!(i>0))this.seq=shuffle(WPC);const pc=i<7&&!rev?this.seq[i]:pickKey(WPC,this.last);this.last=pc;const ok=await askKey(pc,i%2?'find':'name','lesson');if(!ok)miss('2.6',letterOf(pc));return ok},
+   done(r){return r>=9&&WPC.every(p=>keySure(K(),p))}},
+ '4.6':{name:'Name any black key',strand:'Keys',after:'4.3',async intro(){
+   q('Name any black key.',kb(48,84));centerKb(66);
+   await show('Name any black key.',0,'Every black key has two names. The white keys beside it tell you both names.');
+   for(const pc of BPC){const m=60+pc;hint(x=>x===m);lightKey(m,900);note(m,0,.9);await show(BK[pc][0]+', or '+BK[pc][1]+'.',500,whereB(pc))}
+   hint(()=>false);await show('Now you try.',300,'Now it is your turn.');await askKey(6,'name','lesson')},
+   async together(){
+   for(const [m,k] of [[66,'sharp'],[70,'flat']]){const w=letterOf((m+(k==='sharp'?-1:1))%12),d=k==='sharp'?'left':'right';q('Find its '+k+' name.',kb(48,84));centerKb(m);hint(x=>x===m);note(m,0,.8);
+     await say((m===66?'Now we do it together. ':'Now look at this one. ')+'Look at the lit black key. Play the white key just to its '+d+'.');await findExact(m+(k==='sharp'?-1:1),w,'We want the white key just to the '+d+' of the lit key.');
+     hint(x=>x===m);await fbSay('That white key is '+w+'. The black key is just to the '+(k==='sharp'?'right':'left')+' of it, so the black key is '+w+' '+k+'.',400)}
+   hint(()=>false);await say('Now find one on your own.');await askKey(1,'find','lesson',null)},
+   async q(rev,i){if(!(i>0))this.seq=shuffle(BPC);const pc=i<5&&!rev?this.seq[i]:pickKey(BPC,this.last);this.last=pc;const ok=await askKey(pc,i%2?'find':'name','lesson');if(!ok)miss('4.6',BK[pc][0]);return ok},
+   done(r){return r>=9&&BPC.every(p=>keySure(K(),p))}}
+});
+const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=rnd(0,i);[b[i],b[j]]=[b[j],b[i]]}return b};
+/* walk along the keys without stopping for praise */
+async function findQuiet(m){while(true){const x=await key1();if(x===m)return;await teachKey(x,m,{word:letterOf(m%12),why:WHERE[letterOf(m%12)]});setFb('')}}
+async function threeOf(pc,help){const l=letterOf(pc),got=[];let first=true;
+  q('Play three different '+l+'s.','<div class="found"><b></b><b></b><b></b></div>'+kb(36,84));centerKb(60);if(help)hint(x=>x%12===pc);
+  await say((help?'The same key comes again and again. I have lit every '+l+'. ':'')+'Play three different '+l+'s, in three different places.');
+  while(got.length<3){const m=await key1();
+    if(m%12!==pc){if(first&&!help)miss('2.5','every '+l);first=false;await teachKey(m,nearestOf(m,pc),{word:l,why:WHERE[l]});hint(x=>help&&x%12===pc);continue}
+    if(got.includes(m)){await fbSay('That is the same '+l+' as before. Find '+(l==='A'||l==='E'||l==='F'?'an ':'a ')+l+' in a different place.');continue}
+    got.push(m);setFb('');main.querySelectorAll('.found b')[got.length-1]?.classList.add('f')}
+  hint(()=>false);await fbSay('That is right. You found three different '+l+'s. '+WHERE[l],300);return first}
+/* the daily drill: about two minutes, weak keys first, and a missed key comes back three questions later */
+async function keyDrill(){
+  const N=20,back=[];let last=-1,r=0;const set=drillSet();
+  main.innerHTML='<div class="scr"><div class="part"><h1>Key drill</h1><p class="sub">Twenty quick questions about the keys.</p><button class="big" data-v="go">Begin</button></div></div>';const t=tap();say('This is the key drill. I will ask you twenty quick questions about the keys. Press begin when you are ready.').catch(()=>{});await t;hush();audio();
+  qn=N;for(qi=0;qi<N;qi++){let pc;if(back.length&&back[0][0]<=qi)pc=back.shift()[1];else pc=pickKey(set,last);last=pc;if(await askKey(pc,Math.random()<.5?'name':'find','drill'))r++;else back.push([qi+4,pc])}qn=0;
+  const d=dayRec();d.k=(d.k||0)+1;touch('kids/'+kid);
+  main.innerHTML='<div class="scr"><div class="part"><h1>That’s the end of the drill.</h1><p class="sub">'+r+' of '+N+' right first time.</p><button class="big alt" data-go="child">Done</button></div></div>';
+  await say(r>=18?'That is the end of the drill. You know your keys very well.':'That is the end of the drill. The keys you missed will come up again next time.')}
+/* the test: every key taught, named once and found once, with no help. The missed keys are taught again at the end */
+async function keyTest(){
+  const set=drillSet(),weak=shuffle(set).sort((a,b)=>keySure(K(),a)-keySure(K(),b)),nm=weak.filter((_,i)=>i%2===0),fd=weak.filter((_,i)=>i%2===1),missed=[];let r=0;
+  /* at most twelve questions: every key once, and the weakest both ways while there is room */
+  for(const p of weak){if(nm.length+fd.length>=12)break;if(!nm.includes(p)&&nm.length<6)nm.push(p);else if(!fd.includes(p)&&fd.length<6)fd.push(p)}
+  const items=[...shuffle(nm).map(p=>[p,'name']),...shuffle(fd).map(p=>[p,'find'])];
+  main.innerHTML='<div class="scr"><div class="part"><h1>Key test</h1><p class="sub">Some keys to name, and some keys to find.</p><button class="big" data-v="go">Begin</button></div></div>';const t=tap();say('This is the key test. I will ask you about the keys you have learned. I will not help you this time, so take your time and do your best. Press begin when you are ready.').catch(()=>{});await t;hush();audio();
+  qn=items.length;for(qi=0;qi<items.length;qi++){const [p,k]=items[qi];if(k==='find'&&items[qi-1]&&items[qi-1][1]==='name'){qn=0;main.innerHTML='<div class="scr"><div class="part"><h1>Now find the keys.</h1></div></div>';await say('You have named the keys. Now find each key on the piano.');qn=items.length}
+    if(await askKey(p,k,'test'))r++;else missed.push([p,k])}qn=0;
+  const T=K().tests||(K().tests=[]);T.push({d:today(),r,n:items.length,set:set.length,miss:missed.map(([p,k])=>[p,k])});if(T.length>20)T.shift();touch('kids/'+kid);
+  const again=[...new Set(missed.map(x=>x[0]))],knew=set.length-again.length,NW=n=>NUMW[n]||{11:'eleven',12:'twelve'}[n];
+  await say('You have finished the key test. '+(knew>3?'You knew '+(again.length?NW(knew)+' of the '+NW(set.length)+' keys.':'all '+NW(set.length)+' keys.'):'Now let’s practise the keys that were tricky.'));
+  if(again.length){if(knew>3)await say('Let’s look at the keys you missed.');for(const p of again){const w=BLACK.has(p)?BK[p][0]:letterOf(p),m=60+p;q('This is '+w+'.',kb(48,84));centerKb(m);hint(x=>x===m);note(m,0,.9);await say((BLACK.has(p)?whereB(p):'This is '+w+'. '+WHERE[w])+' Play it now.');await findExact(m,w,whereK(p,w));hint(()=>false)}}
+  main.innerHTML='<div class="scr"><div class="part"><h1>'+(knew>3?knew+' of '+set.length+' keys':'The test is finished.')+'</h1><p class="sub">'+(again.length?'Your drill will practise the keys you missed.':'You know every key you have learned.')+'</p><button class="big alt" data-go="child">Done</button></div></div>';
+  await say(again.length?'Well done for finishing. The key drill will help you with the keys you missed.':'That is wonderful. You know every key you have learned.')}
+const testDue=()=>{const T=K().tests||[],l=T[T.length-1];return did('2.6')&&(!l||l.d<=daysAgo(7)||l.set<drillSet().length)};
+/* for the parent page: a small keyboard that shows how well each key is known */
+function keyCard(k,nm){const col=p=>keySure(k,p)?'var(--lead)':((k.keys||{})[p]||[]).length?'color-mix(in srgb,var(--lead) 28%,var(--bg))':'var(--bg)';
+  let h='<svg viewBox="0 0 294 120" style="width:100%;max-width:340px" role="img" aria-label="keys known">';
+  WPC.forEach((p,i)=>{const on=keySure(k,p);h+='<rect x="'+(i*42)+'" y="0" width="41" height="118" rx="5" fill="'+col(p)+'" stroke="var(--line)"/><text x="'+(i*42+20)+'" y="106" text-anchor="middle" style="font:700 17px Andika,sans-serif;fill:'+(on?'#fff':'var(--ink)')+'">'+letterOf(p)+'</text>'});
+  [[1,1],[3,2],[6,4],[8,5],[10,6]].forEach(([p,i])=>{h+='<rect x="'+(i*42-13)+'" y="0" width="26" height="70" rx="4" fill="'+col(p)+'" stroke="var(--ink)" stroke-width="2"/>'});h+='</svg>';
+  const T=k.tests||[],nmK=([p,q])=>(BLACK.has(p)?BK[p][0]:letterOf(p))+(q==='name'?' (naming)':' (finding)');
+  return '<h2>Keys '+esc(nm)+' knows</h2>'+h+'<p class="small">Solid: right the last three times, quickly and without help. Pale: still learning. White: not practised yet.</p>'+
+   (T.length?T.slice(-3).reverse().map(t=>'<p><b>Key test, '+new Date(t.d+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'short'})+':</b> '+t.r+' of '+t.n+(t.miss.length?'. Missed: '+t.miss.map(nmK).join(', ')+'.':'. Nothing missed.')+'</p>').join(''):'<p>No key test yet.</p>')+
+   '<div class="row"><button class="again" type="button" data-try="keydrill">Key drill</button><button class="again" type="button" data-try="keytest">Key test</button></div>'}
+STAGES[2].kr.push('2.5','2.6');STAGES[4].kr.push('4.6');
 /* lessons that need the real piano, or the pedal, join in only when it is there */
 const ready=id=>{const D=L[id];return !D.needs||(real()&&(D.needs!=='pedal'||store.fam.pedal==='yes'))};
 const did=id=>{const x=K().lessons[id];return !!(x&&((x.d8||[]).length||x.mastered))};
@@ -1967,13 +2113,14 @@ async function lesson(){
   for(let k=0;k<pat.length;k++){const want=SOL[pat[k]];hint(m=>m===want);await wait(d=>{listener=m=>{if(m%12===want%12){listener=null;d()}}});$('#sg'+k)?.classList.add('done')}
   hint(()=>false);setFb('Yes.');await nap(900);
   const mastered=Object.keys(L).filter(i=>K().lessons[i]&&K().lessons[i].mastered&&ready(i)&&i!=='6.7');
-  if(mastered.length){
-    await partCard(2,'Quick review','Five questions you already know.');
-    qn=5;for(qi=0;qi<5;qi++)await L[pick(mastered)].q(true,qi);qn=0;
+  const dk=drillSet(),keysToo=dk.length>=3&&seenIntro('2.3');
+  if(mastered.length||keysToo){
+    await partCard(2,'Quick review','Five questions you already know.');let lk=-1;
+    qn=5;for(qi=0;qi<5;qi++){if(keysToo&&(qi<2||!mastered.length)){lk=pickKey(dk,lk);await askKey(lk,qi%2?'find':'name','drill')}else await L[pick(mastered)].q(true,qi)}qn=0;
   }
-  const S=STAGES[K().stage||1],U=unlocked(K().stage||1),flt=a=>(U?a.filter(i=>U.has(i)||(L[i].after&&did(L[i].after))):a).filter(ready);const flt2=a=>flt(a).filter(i=>i!=='6.5'||(K().lessons['6.3']&&(K().lessons['6.3'].intros||0)>0)).filter(i=>i!=='2.4'||seenIntro('2.3')||(K().lessons['2.3']&&K().lessons['2.3'].group===2));const ear=pickLesson(flt2(S.ear));
+  const S=STAGES[K().stage||1],U=unlocked(K().stage||1),flt=a=>(U?a.filter(i=>U.has(i)||(L[i].after&&did(L[i].after))):a).filter(i=>ready(i)&&(!L[i].open||L[i].open())&&(!L[i].after||did(L[i].after)));const flt2=a=>flt(a).filter(i=>i!=='6.5'||(K().lessons['6.3']&&(K().lessons['6.3'].intros||0)>0)).filter(i=>i!=='2.4'||seenIntro('2.3')||(K().lessons['2.3']&&K().lessons['2.3'].group===2));const ear=pickLesson(flt2(S.ear));
   await partCard(3,L[ear].name,qLine(ear),ear);await round(ear);
-  const kr=pickLesson(flt2(S.kr));
+  const owed=['2.5','2.6','4.6'].find(i=>stageOf(i)<(K().stage||1)&&!did(i)&&(!L[i].after||did(L[i].after))),kr=owed||pickLesson(flt2(S.kr));
   await partCard(4,L[kr].name,qLine(kr),kr);await round(kr);
   const nDays=Object.values(K().days).filter(x=>x.l).length,duoOk=(K().stage||1)>=4&&did('4.5'),songDay=nDays%(duoOk?3:2)===0;
   if(duoOk&&nDays%3===2){await partCard(5,'Play a duet','You will play a tune, and I will play the chords.');await duet()}else if(songDay&&SONGS.some(songOk)){await partCard(5,'Song time','You will hear a little piece of a song you know.');await songTime()}else{
@@ -2040,10 +2187,12 @@ function showChild(){
   const d=K().days[today()]||{l:0,c:0},left=Math.max(0,3-d.c);
   const art1='<svg viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice">'+[...Array(14)].map((_,i)=>'<rect x="'+(i*30-10)+'" y="40" width="28" height="140" rx="3" fill="#fffdf8"/>').join('')+[0,1,3,4,5,7,8,10,11,12].map(i=>'<rect x="'+(i*30+10)+'" y="40" width="18" height="80" rx="2" fill="#16181d"/>').join('')+'<rect y="0" width="400" height="40" fill="#16181d"/></svg>';
   const art2='<svg viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice"><rect width="400" height="170" fill="#16181d"/>'+CH.slice(0,K().chords.n).map((c,i,a)=>{const x=200+(i-(a.length-1)/2)*58;return '<path d="M'+(x-14)+' 36v104" stroke="#e9e6dd" stroke-width="3"/><path d="M'+(x-12)+' 38h34l-8 12 8 12h-34z" fill="'+c.hex+'" stroke="#e9e6dd" stroke-width="1.5"/>'}).join('')+'</svg>';
+  const art3='<svg viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice"><rect width="400" height="170" fill="#16181d"/>'+['C','D','E'].map((l,i)=>'<rect x="'+(98+i*68)+'" y="24" width="66" height="160" rx="6" fill="'+(i===1?'var(--lead)':'#fffdf8')+'"/><text x="'+(131+i*68)+'" y="150" text-anchor="middle" style="font:700 30px Andika,sans-serif;fill:'+(i===1?'#fff':'#16181d')+'">'+l+'</text>').join('')+[143,211].map(x=>'<rect x="'+x+'" y="24" width="42" height="84" rx="4" fill="#16181d"/>').join('')+'</svg>';
   main.innerHTML='<div class="scr"><h1>Hello, '+esc(nameOf(kid))+'.</h1><div class="choices">'+
    '<button class="choice" data-go="lesson"><div class="art">'+art1+'</div><div class="tx"><div class="t1">Today’s lesson</div><div class="t2">'+(d.l?'Done today. You can play it again.':'Ten minutes. Stage '+(K().stage||1)+': '+STAGES[K().stage||1].name.toLowerCase()+'.')+'</div></div></button>'+
    '<button class="choice" data-go="chords"><div class="art">'+art2+'</div><div class="tx"><div class="t1">Name the chord</div><div class="t2">Two minutes. '+(left?(left===1?'One more today.':left===2?'Two more today.':'Three times today.'):'Enough for today. One more is fine.')+'</div></div></button>'+
-   '</div><button class="again" data-go="mirror" style="margin-top:8px">What did I play?</button></div>';
+   (drillSet().length>=3&&seenIntro('2.3')?'<button class="choice" data-go="keydrill"><div class="art">'+art3+'</div><div class="tx"><div class="t1">Key drill</div><div class="t2">Two minutes. '+(d.k?'Done today. One more is fine.':'Once today.')+'</div></div></button>':'')+
+   '</div><div class="row" style="margin-top:8px;justify-content:center"><button class="again" data-go="mirror">What did I play?</button>'+(testDue()?'<button class="again" data-go="keytest">Key test</button>':'')+'</div></div>';
 }
 function showSetup(){
   view='setup';
@@ -2074,16 +2223,17 @@ function showParents(pk){
   const C=k.chords,wk=C.rounds.filter(x=>days.includes(x.d)),acc=wk.length?Math.round(100*wk.reduce((s,x)=>s+x.r,0)/wk.reduce((s,x)=>s+x.t,0)):null;
   const addedWk=C.added.filter(a=>days.includes(a.d)).map(a=>a.c);
   const masteredWk=ids.filter(id=>k.lessons[id]&&k.lessons[id].mastered&&days.includes(k.lessons[id].masteredOn));
-  const allM=cur.filter(id=>!L[id].after).every(id=>k.lessons[id]&&k.lessons[id].mastered);
+  const allM=cur.filter(id=>!L[id].after||['2.6','4.6'].includes(id)).every(id=>k.lessons[id]&&k.lessons[id].mastered);
   main.innerHTML='<div class="par"><div class="row" style="justify-content:space-between"><h1 style="margin:0;text-align:left">This week</h1><button class="again" data-go="kids">Back to the children</button></div>'+
    '<div class="tabs">'+store.fam.children.map(c=>'<button class="tab'+(c.id===pk?' on':'')+'" data-pk="'+c.id+'">'+esc(c.name)+'</button>').join('')+'</div>'+
    '<div class="cols"><div class="card"><h2>'+esc(nm)+'’s last seven days</h2>'+week+'<p><b>Mastered this week:</b> '+(masteredWk.length?masteredWk.map(id=>L[id].name).join(', '):'nothing new yet')+(addedWk.length?'. New chords: '+addedWk.map(chName).join(', '):'')+'.</p></div>'+
    '<div class="card"><h2>Name the chord</h2><div class="row" style="gap:6px">'+CH.slice(0,C.n).map(c=>'<span title="'+c.name+'" style="display:inline-block;width:28px;height:20px;border-radius:3px;background:'+c.hex+';border:1px solid var(--line)"></span>').join('')+'</div><p>'+C.n+' of 9 chords. '+(acc===null?'No rounds this week.':wk.length+' rounds this week, '+acc+'% right.')+'</p><p class="small">The next chord is added by itself after three days in a row at 95% or better. Chords always play at the same pitch on the tablet’s own sound.</p></div></div>'+
    '<div class="card"><h2>Lessons, up to Stage '+stg+'</h2><div class="scroll"><table class="stack"><thead><tr><th>Lesson</th><th>Status</th><th style="text-align:right">Best this week</th><th style="text-align:right">Days at 9 of 10</th><th>Most missed</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="small">Mastered means 9 of 10 on two different days. Stalled means more than a week without mastering it.</p></div>'+
    '<div class="cols"><div class="card"><h2>Listen in</h2><p>Ask '+esc(nm)+' to '+STAGES[stg].listen+'. The tablet only checks what is played, so this is the one part that needs your ears.</p></div>'+
-   '<div class="card"><h2>Move on</h2><p>'+esc(nm)+' is on Stage '+stg+', “'+STAGES[stg].name+'”. '+(!nxt?'The next stage arrives in a later version of the app.':allM?'Every lesson in this stage is mastered, so '+esc(nm)+' is ready for Stage '+(stg+1)+', “'+nxt.name+'”.':'Stage '+(stg+1)+' is best opened once all four lessons here are mastered.')+'</p>'+(nxt?'<div class="row"><button class="again" data-act="nextstage">Open Stage '+(stg+1)+' for '+esc(nm)+'</button></div><p class="small" id="ns"></p>':'')+'</div></div>'+
+   '<div class="card"><h2>Move on</h2><p>'+esc(nm)+' is on Stage '+stg+', “'+STAGES[stg].name+'”. '+(!nxt?'The next stage arrives in a later version of the app.':allM?'Every lesson in this stage is mastered, so '+esc(nm)+' is ready for Stage '+(stg+1)+', “'+nxt.name+'”.':'Stage '+(stg+1)+' is best opened once every lesson here is mastered.')+'</p>'+(nxt?'<div class="row"><button class="again" data-act="nextstage">Open Stage '+(stg+1)+' for '+esc(nm)+'</button></div><p class="small" id="ns"></p>':'')+'</div></div>'+
    '<div class="cols"><div class="card"><h2>Try a game</h2><p class="small">Plays one round as '+esc(nm)+'. It counts toward their progress.</p><div class="row">'+Object.keys(L).filter(ready).map(id=>'<button class="again" data-try="'+id+'">'+id+' '+L[id].name+'</button>').join('')+'</div></div>'+
    '<div class="card"><h2>Song check</h2><p class="small">Short pieces of songs the children know, written out note by note. Play each one. Only songs you mark as right are used in Song time. Happy Birthday is always on.</p>'+SONGS.map(g=>'<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>'+esc(g.title)+(g.src?'<br><span class="small">From: '+esc(g.src)+'</span>':'')+(g.sure?'':' <span class="small">('+songMark(g)+')</span>')+'</span><span class="row" style="gap:6px"><button class="again" type="button" data-song="'+g.id+'">Play</button>'+(g.sure?'':'<button class="again" type="button" data-songok="'+g.id+'">Sounds right</button><button class="again" type="button" data-songno="'+g.id+'">Not right</button>')+'</span></div>').join('')+'<div class="row" style="margin-top:8px"><button class="again" data-try="song">Try Song time</button></div></div>'+
+   '<div class="card">'+keyCard(k,nm)+'</div>'+
    '<div class="card" id="recs">'+recCard(pk,recs(pk))+'</div>'+
    '<div class="card"><h2>Settings</h2><form class="set" id="sets">'+store.fam.children.map((c,i)=>'<label>Child '+(i+1)+'<input id="sn'+i+'" maxlength="20" value="'+esc(c.name)+'"></label>').join('')+
    '<label>Keys on the keyboard<select id="sk"><option value="88">88</option><option value="76">76</option><option value="61">61</option><option value="49">49</option></select></label>'+
@@ -2108,6 +2258,8 @@ async function go(where){
     audio();abortAll();
     if(where==='lesson'){view='play';await lesson()}
     if(where==='chords'){view='play';await chords()}
+    if(where==='keydrill'){view='play';await keyDrill()}
+    if(where==='keytest'){view='play';await keyTest()}
     if(where==='mirror'){view='play';await mirror();return showChild()}
   }catch(e){if(e!=='abort'){console.error(e);showChild()}}
 }
@@ -2119,7 +2271,7 @@ document.addEventListener('click',e=>{
   if((b=t.closest('[data-song]'))){audio();const g=SONGS.find(x=>x.id===b.dataset.song);gen++;playSong(g).catch(()=>{});return}
   if((b=t.closest('[data-rec]'))){audio();gen++;if(b.dataset.rec!=='stop'){const r=recs(showParents.pk)[+b.dataset.rec];if(r)playRec(r).catch(()=>{})}return}
   if((b=t.closest('[data-songok],[data-songno]'))){store.fam.songs=store.fam.songs||{};const id=b.dataset.songok||b.dataset.songno,g=SONGS.find(x=>x.id===id);store.fam.songs[id]=b.dataset.songok?(g.v||true):-(g.v||1);touch('app/family');return showParents(showParents.pk)}
-  if((b=t.closest('[data-try]'))){kid=showParents.pk;const id=b.dataset.try;audio();abortAll();view='play';if(id==='song'){$('#who').textContent=nameOf(kid)+'  ·  stop';(async()=>{try{await songTime();main.innerHTML='<div class="scr"><div class="part"><h1>Song time finished.</h1><button class="big alt" data-pk="'+kid+'">Back to this week</button></div></div>'}catch(err){if(err!=='abort')console.error(err)}})();return}$('#who').textContent=nameOf(kid)+'  ·  stop';
+  if((b=t.closest('[data-try]'))){kid=showParents.pk;const id=b.dataset.try;audio();abortAll();view='play';if(id==='keydrill'||id==='keytest'){$('#who').textContent=nameOf(kid)+'  ·  stop';(id==='keydrill'?keyDrill():keyTest()).catch(err=>{if(err!=='abort')console.error(err)});return}if(id==='song'){$('#who').textContent=nameOf(kid)+'  ·  stop';(async()=>{try{await songTime();main.innerHTML='<div class="scr"><div class="part"><h1>Song time finished.</h1><button class="big alt" data-pk="'+kid+'">Back to this week</button></div></div>'}catch(err){if(err!=='abort')console.error(err)}})();return}$('#who').textContent=nameOf(kid)+'  ·  stop';
     (async()=>{try{await partCard(0,L[id].name,qLine(id),id);await round(id);main.innerHTML='<div class="scr"><div class="part"><h1>Round finished.</h1><button class="big alt" data-pk="'+kid+'">Back to this week</button></div></div>'}catch(err){if(err!=='abort')console.error(err)}})();return}
   if((b=t.closest('[data-act]'))){const f=acts[b.dataset.act];if(f)f().catch?.(()=>{});return}
   if((b=t.closest('[data-v]'))&&tapFn&&!b.disabled){audio();tapFn(b.dataset.v)}
