@@ -1977,6 +1977,41 @@ function keyCard(k,nm){const col=p=>keySure(k,p)?'var(--lead)':((k.keys||{})[p]|
    (T.length?T.slice(-3).reverse().map(t=>'<p><b>Key test, '+new Date(t.d+'T12:00').toLocaleDateString(undefined,{day:'numeric',month:'short'})+':</b> '+t.r+' of '+t.n+(t.miss.length?'. Missed: '+t.miss.map(nmK).join(', ')+'.':'. Nothing missed.')+'</p>').join(''):'<p>No key test yet.</p>')+
    '<div class="row"><button class="again" type="button" data-try="keydrill">Key drill</button><button class="again" type="button" data-try="keytest">Key test</button></div>'}
 STAGES[2].kr.push('2.5','2.6');STAGES[4].kr.push('4.6');
+/* ---------- pictures of how to sit and how to hold the hands ---------- */
+/* a limb: an outlined, rounded line through the given points */
+const limb=(d,w,fill)=>'<path d="'+d+'" fill="none" stroke="var(--ink)" stroke-width="'+(w+5)+'" stroke-linecap="round" stroke-linejoin="round"/><path d="'+d+'" fill="none" stroke="'+fill+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"/>';
+const SKIN='#c98f63',SHIRT='color-mix(in srgb,var(--lead) 22%,var(--bg))',TROUSERS='color-mix(in srgb,var(--ink) 38%,var(--bg))';
+/* a child at the piano, from the side. part: 'seat', 'feet', 'arms' or 'back' is marked in blue */
+function sitPic(part){
+  const mark=p=>part===p?'var(--lead)':'none',lit=p=>part===p?'var(--lead)':'var(--ink)';
+  return '<svg viewBox="0 0 480 330" style="width:min(74vw,470px);height:auto" role="img" aria-label="a child sitting well at the piano">'+
+    '<path d="M14 312H466" stroke="var(--line)" stroke-width="4" stroke-linecap="round"/>'+
+    '<path d="M414 186V312M444 186V312" stroke="var(--ink)" stroke-width="9"/><path d="M322 164H458V192H330Q322 192 322 184Z" fill="var(--ink)"/><rect x="322" y="154" width="98" height="13" rx="3" fill="var(--ivory)" stroke="var(--ink)" stroke-width="3"/><rect x="352" y="146" width="66" height="9" rx="3" fill="var(--ink)"/><path d="M420 104H458V170H420Z" fill="var(--ink)"/><path d="M412 60L426 104" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/>'+
+    '<path d="M62 232V312M184 232V312" stroke="var(--ink)" stroke-width="8"/><rect x="44" y="218" width="158" height="17" rx="7" fill="var(--bg)" stroke="var(--ink)" stroke-width="4"/>'+(part==='seat'?'<path d="M124 218H195Q202 218 202 225V228Q202 235 195 235H124Z" fill="var(--lead)" stroke="var(--lead)" stroke-width="4"/>':'')+
+    '<rect x="222" y="282" width="92" height="29" rx="5" fill="'+(part==='feet'?'var(--lead)':'var(--bg)')+'" stroke="'+lit('feet')+'" stroke-width="4"/>'+
+    limb('M172 200L252 204L250 262',30,TROUSERS)+limb('M250 270L278 271',17,'var(--ink)')+
+    limb('M170 192Q160 158 172 126',46,SHIRT)+
+    limb('M177 104V92',16,SKIN)+'<circle cx="184" cy="62" r="32" fill="'+SKIN+'" stroke="var(--ink)" stroke-width="3"/><path d="M151 66Q146 24 184 25Q212 26 215 50Q196 44 181 51Q176 60 170 68Q164 86 157 84Q152 76 151 66Z" fill="var(--ink)"/><circle cx="203" cy="61" r="3.2" fill="var(--ink)"/><path d="M200 76Q206 79 211 75" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>'+
+    limb('M176 128L204 157L296 153',19,SKIN)+limb('M176 128L198 151',23,SHIRT)+limb('M298 151Q318 134 330 148',12,SKIN)+
+    '<path d="M206 156H420" stroke="'+mark('arms')+'" stroke-width="5" stroke-dasharray="3 11" stroke-linecap="round"/><path d="M128 206V38" stroke="'+mark('back')+'" stroke-width="5" stroke-dasharray="3 11" stroke-linecap="round"/><path d="M118 48L128 34L138 48" fill="none" stroke="'+mark('back')+'" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
+/* the hand from the side: round, with room for a small ball, or flat */
+function curvePic(round,ball){
+  const keys='<path d="M12 190H308" stroke="var(--ink)" stroke-width="3"/><rect x="96" y="190" width="212" height="24" rx="4" fill="var(--ivory)" stroke="var(--ink)" stroke-width="3"/>';
+  const body=round?(ball?'<circle cx="168" cy="150" r="33" fill="color-mix(in srgb,var(--lead) 16%,var(--bg))" stroke="var(--lead)" stroke-width="4" stroke-dasharray="3 9" stroke-linecap="round"/>':'')+limb('M150 88Q206 70 232 104Q244 130 240 177',19,SKIN)+limb('M22 106L104 100Q140 92 172 86',40,SKIN)+limb('M160 86Q214 82 222 122Q226 150 220 178',19,SKIN)+limb('M118 118Q146 140 152 179',19,SKIN)
+    :limb('M22 128L104 164Q140 172 172 172',40,SKIN)+limb('M168 172L286 180',19,SKIN)+limb('M116 176L170 182',19,SKIN);
+  return '<svg viewBox="0 0 320 224" style="width:min(42vw,300px);height:auto" role="img" aria-label="'+(round?'a round hand':'a flat hand')+'">'+keys+body+(round?'<circle cx="282" cy="40" r="24" fill="var(--lead)"/><path d="M271 41l8 9 15-18" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>':'<circle cx="282" cy="40" r="24" fill="var(--bg)" stroke="var(--mute)" stroke-width="4"/><path d="M273 31l18 18M291 31l-18 18" stroke="var(--mute)" stroke-width="5" stroke-linecap="round"/>')+'</svg>'}
+/* a hand resting on its five keys, seen from above: the right hand on C to G, or the left.
+   The palm is over the white keys, the fingers are curved, and their tips rest just in front of the black keys. */
+function placePic(side,f){
+  const R=side==='right',X=x=>R?x:290-x,K=[0,1,2,3,4],tips=[[2,100,160,92,100],[3,146,154,145,90],[4,192,158,198,96],[5,232,172,251,112]];
+  const finger=([n,x1,y1,x2,y2],w)=>limb('M'+X(x1)+' '+y1+'L'+X(x2)+' '+y2,w,f===n?'var(--lead)':SKIN),num=(n,x,y)=>'<text x="'+X(x)+'" y="'+(y+8)+'" text-anchor="middle" style="font:700 22px Andika,sans-serif;fill:'+(f===n?'#fff':'var(--ink)')+'">'+n+'</text>';
+  return '<svg viewBox="0 -28 290 326" style="width:min(38vw,250px);height:auto" role="img" aria-label="'+side+' hand on five keys">'+
+    K.map(i=>{const on=f&&(R?i+1:5-i)===f;return '<rect x="'+(10+i*54)+'" y="4" width="54" height="216" rx="6" fill="'+(on?'color-mix(in srgb,var(--accent) 60%,var(--ivory))':'var(--ivory)')+'" stroke="var(--ink)" stroke-width="2.5"/>'}).join('')+[0,1,3].map(i=>'<rect x="'+(48+i*54)+'" y="4" width="32" height="66" rx="4" fill="var(--ink)"/>').join('')+'<path d="M280 4V70h-14V4z" fill="var(--ink)"/>'+
+    finger([1,92,204,42,146],30)+
+    '<path d="M'+X(82)+' 170Q'+X(86)+' 148 '+X(112)+' 146Q'+X(168)+' 136 '+X(222)+' 152Q'+X(250)+' 160 '+X(248)+' 184Q'+X(240)+' 232 '+X(208)+' 258V296H'+X(120)+'V258Q'+X(84)+' 222 '+X(82)+' 170Z" fill="'+SKIN+'" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>'+
+    tips.map(t=>finger(t,30)).join('')+num(1,42,146)+tips.map(([n,,,x,y])=>num(n,x,y)).join('')+
+    K.map(i=>'<text x="'+(37+i*54)+'" y="-7" text-anchor="middle" style="font:700 21px Andika,sans-serif;fill:var(--ink)">'+'CDEFG'[i]+'</text>').join('')+'</svg>'}
+const figure=h=>'<div class="pic" id="pic" style="height:auto">'+h+'</div>';
 /* ---------- fingers, hand shape and the five-finger place ---------- */
 const FNUM={thumb:'one','pointing finger':'two','middle finger':'three','ring finger':'four','little finger':'five'};
 const withNum=t=>seenIntro('1.5')?t.replace(/\b([Yy])our (left |right )?(little finger|ring finger|middle finger|pointing finger|thumb) (on|goes)\b/g,(x,y,h,n,o)=>(y==='Y'?'F':'f')+'inger '+FNUM[n]+', your '+(h||'')+n+', '+o):t;
@@ -1985,9 +2020,9 @@ const FNAME=['','thumb','pointing finger','middle finger','ring finger','little 
 function hand(side,lit,nums=true,tapable=false){
   const F=[[1,78,150,34,112],[2,96,96,84,34],[3,122,90,120,18],[4,148,96,158,32],[5,170,112,192,62]],X=x=>side==='right'?x:220-x;
   return '<svg viewBox="0 0 220 215" style="width:min(36vw,230px);height:auto;touch-action:manipulation" role="img" aria-label="'+side+' hand">'+
-    '<path d="M'+X(74)+' 118Q'+X(82)+' 88 '+X(122)+' 88T'+X(176)+' 112Q'+X(180)+' 160 '+X(158)+' 206H'+X(96)+'Q'+X(74)+' 170 '+X(74)+' 118Z" fill="var(--ivory)" stroke="var(--ink)" stroke-width="3"/>'+
-    F.map(([n,x1,y1,x2,y2])=>'<g '+(tapable?'data-v="'+n+'" style="cursor:pointer"':'')+'><path d="M'+X(x1)+' '+y1+'L'+X(x2)+' '+y2+'" stroke="var(--ink)" stroke-width="33" stroke-linecap="round"/><path d="M'+X(x1)+' '+y1+'L'+X(x2)+' '+y2+'" stroke="'+(lit===n?'var(--lead)':'var(--ivory)')+'" stroke-width="27" stroke-linecap="round"/>'+(nums?'<text x="'+X(x2)+'" y="'+(y2+7)+'" text-anchor="middle" style="font:700 21px Andika,sans-serif;fill:'+(lit===n?'#fff':'var(--ink)')+'">'+n+'</text>':'')+'</g>').join('')+
-    '<text x="'+X(127)+'" y="194" text-anchor="middle" style="font:700 17px Andika,sans-serif;fill:var(--mute)">'+side+'</text></svg>'}
+    '<path d="M'+X(74)+' 118Q'+X(82)+' 88 '+X(122)+' 88T'+X(176)+' 112Q'+X(180)+' 160 '+X(158)+' 206H'+X(96)+'Q'+X(74)+' 170 '+X(74)+' 118Z" fill="'+SKIN+'" stroke="var(--ink)" stroke-width="3"/>'+
+    F.map(([n,x1,y1,x2,y2])=>'<g '+(tapable?'data-v="'+n+'" style="cursor:pointer"':'')+'><path d="M'+X(x1)+' '+y1+'L'+X(x2)+' '+y2+'" stroke="var(--ink)" stroke-width="33" stroke-linecap="round"/><path d="M'+X(x1)+' '+y1+'L'+X(x2)+' '+y2+'" stroke="'+(lit===n?'var(--lead)':SKIN)+'" stroke-width="27" stroke-linecap="round"/>'+(nums?'<text x="'+X(x2)+'" y="'+(y2+7)+'" text-anchor="middle" style="font:700 21px Andika,sans-serif;fill:'+(lit===n?'#fff':'var(--ink)')+'">'+n+'</text>':'')+'</g>').join('')+
+    '<text x="'+X(127)+'" y="194" text-anchor="middle" style="font:700 17px Andika,sans-serif;fill:var(--ink)">'+side+'</text></svg>'}
 const bothHands=(l,r,nums)=>'<div class="row" style="justify-content:center;gap:24px" id="pic">'+hand('left',l,nums)+hand('right',r,nums)+'</div>';
 const numBtns='<div class="answers">'+[1,2,3,4,5].map(n=>'<button class="ans" style="min-width:64px;min-height:72px;padding:8px 14px" data-v="'+n+'"><span>'+n+'</span></button>').join('')+'</div>';
 /* the five-finger place on C: right hand 1 to 5 on C to G, left hand 5 to 1 on C to G */
@@ -1995,8 +2030,10 @@ const FIVE=[0,2,4,5,7],keyOf=(h,f)=>h==='right'?60+FIVE[f-1]:48+FIVE[5-f],finger
 const SIT=['Sit up tall, and rest your feet on the floor or on a box.','Keep your hands round, as if each hand is holding a small ball.','Let your shoulders be soft, and keep your arms level with the keys.','Play on the tips of your fingers, and keep your fingers round.'];
 Object.assign(L,{
  '1.5':{name:'Finger numbers',strand:'Keys',open:()=>seenIntro('1.3'),async intro(){
-   q('Sit like a pianist.','<div class="pic" id="pic">'+hand('right',0,false)+'</div>');
-   await show('Sit like a pianist.',500,'First, let’s sit well. Sit on the front half of your seat. Rest your feet on the floor or on a box. Your arms should be level with the keys, not reaching up and not reaching down.');
+   q('Sit like a pianist.',figure(sitPic('seat')));
+   await say('First, let’s sit well. Sit on the front half of your seat.');await nap(700);
+   setPic(sitPic('feet'));await say('Rest your feet on the floor or on a box.');await nap(700);
+   setPic(sitPic('arms'));await say('Your arms should be level with the keys, not reaching up and not reaching down.');await nap(900);setPic(curvePic(true,true));
    await show('Make a round hand.',800,'Now make a round hand. Pretend that you are holding a small ball. Keep that round shape, and rest your hand on the keys, palm down.');
    q('Your fingers have numbers.',bothHands(0,0,true));await show('Your fingers have numbers.',300,'Pianists give every finger a number. Both thumbs are number one.');
    for(let f=1;f<=5;f++){const p=$('#pic');if(p)p.outerHTML=bothHands(f,f,true);await show('Finger '+f+'.',500,'Finger '+NUMW[f]+' is your '+FNAME[f]+'. Wiggle finger '+NUMW[f]+' on both hands.')}
@@ -2023,18 +2060,18 @@ Object.assign(L,{
    if(!ok){miss('1.5','finger '+f);v=+await secondTry(null,'That is not quite right. The thumb is number one. Count along from the thumb, and try again.')}
    markAns(f,v===f?'right':'show');setPic(hand(h,f,true));await fbSay(v===f?'That is right. The '+FNAME[f]+' is finger '+NUMW[f]+'.':'The '+FNAME[f]+' is finger '+NUMW[f]+'.',400);return ok}},
  '2.7':{name:'Five fingers, five keys',strand:'Keys',after:'2.4',open:openKeys,async intro(){
-   q('A home for each hand.',bothHands(0,0,true)+kb(48,72));centerKb(60);
+   q('A home for each hand.',figure(placePic('right',0))+kb(48,72));centerKb(60);
    await show('Right hand: thumb on middle C.',0,'Each finger can have its own key. Put your right thumb on middle C, and rest one finger on each white key beside it. Your hand stays still.');
-   for(let f=1;f<=5;f++){const m=keyOf('right',f);const p=$('#pic');if(p)p.outerHTML=bothHands(0,f,true);hint(x=>x===m);note(m,0,.6);await show('Finger '+f+' plays '+letterOf(m%12)+'.',250,'Finger '+NUMW[f]+' plays '+letterOf(m%12)+'.')}
-   await show('Left hand: little finger on C.',0,'Now your left hand. Put your left little finger on the next C to the left, and rest one finger on each white key beside it.');
-   for(let f=5;f>=1;f--){const m=keyOf('left',f);const p=$('#pic');if(p)p.outerHTML=bothHands(f,0,true);hint(x=>x===m);note(m,0,.6);await show('Finger '+f+' plays '+letterOf(m%12)+'.',250,'Finger '+NUMW[f]+' plays '+letterOf(m%12)+'.')}
+   for(let f=1;f<=5;f++){const m=keyOf('right',f);setPic(placePic('right',f));hint(x=>x===m);note(m,0,.6);await show('Finger '+f+' plays '+letterOf(m%12)+'.',250,'Finger '+NUMW[f]+' plays '+letterOf(m%12)+'.')}
+   setPic(placePic('left',0));await show('Left hand: little finger on C.',0,'Now your left hand. Put your left little finger on the next C to the left, and rest one finger on each white key beside it.');
+   for(let f=5;f>=1;f--){const m=keyOf('left',f);setPic(placePic('left',f));hint(x=>x===m);note(m,0,.6);await show('Finger '+f+' plays '+letterOf(m%12)+'.',250,'Finger '+NUMW[f]+' plays '+letterOf(m%12)+'.')}
    hint(()=>false);await show('Now you try.',300,'Now it is your turn.');await L['2.7'].q(true,0);
    },
    async together(){
-   for(const h of ['right','left']){q((h==='right'?'Right':'Left')+' hand: 1, 2, 3, 4, 5.','<div class="pic" id="pic">'+hand(h,0,true)+'</div>'+kb(48,72));centerKb(h==='right'?64:52);
+   for(const h of ['right','left']){q((h==='right'?'Right':'Left')+' hand: 1, 2, 3, 4, 5.',figure(placePic(h,0))+kb(48,72));centerKb(h==='right'?64:52);
      const seq=h==='right'?[1,2,3,4,5]:[5,4,3,2,1];await say(h==='right'?'Now we play together. Put your right hand in its place, with your thumb on middle C. Play each finger as I light its key.':'Now your left hand. Put your little finger on the lit C. Play each finger as I light its key.');
-     for(const f of seq){const m=keyOf(h,f);setPic(hand(h,f,true));hint(x=>x===m);setPr('Finger '+f+'.');await findQuiet(m)}
-     hint(()=>false);setPic(hand(h,0,true));await fbSay('Well done. Your '+h+' hand played five keys with five fingers.',300);setFb('')}},
+     for(const f of seq){const m=keyOf(h,f);setPic(placePic(h,f));hint(x=>x===m);setPr('Finger '+f+'.');await findQuiet(m)}
+     hint(()=>false);setPic(placePic(h,0));await fbSay('Well done. Your '+h+' hand played five keys with five fingers.',300);setFb('')}},
    async q(rev,i){
    const h=pick(['right','left']),f=rnd(1,5),m=keyOf(h,f),l=letterOf(m%12),place=h==='right'?'Your right thumb is on middle C.':'Your left little finger is on the next C to the left.';
    if(i%3===2){q('Which finger plays '+l+'?','<div class="pic" id="pic">'+hand(h,0,true)+'</div>'+kb(48,72),numBtns);centerKb(m);hint(x=>x===m);await say('Think of your '+h+' hand. '+place+' Which finger plays '+l+'?');
@@ -2289,7 +2326,8 @@ async function lesson(){
   const t0=Date.now(),{ear,kr}=todays();
   if(await showPath()==='back')return showChild();
   await partCard(1,'Home and hello','Listen to the home note. Then sing and show the hand signs.');
-  q('The home note.','<div class="cnote pl">'+EAR+'</div>');await say((seenIntro('1.5')?SIT[Object.values(K().days).filter(x=>x.l).length%SIT.length]+' ':'')+'Listen. This is the home note. It is where the music likes to rest, like coming home. Its name is do.');await home();
+  if(seenIntro('1.5')){const n=Object.values(K().days).filter(x=>x.l).length%SIT.length;q('Get ready to play.',figure([()=>sitPic('back'),()=>curvePic(true,true),()=>sitPic('arms'),()=>curvePic(true,false)][n]()));await say(SIT[n])}
+  q('The home note.','<div class="cnote pl">'+EAR+'</div>');await say('Listen. This is the home note. It is where the music likes to rest, like coming home. Its name is do.');await home();
   const pat=['do','mi','so','mi','do'];
   const seen12=K().lessons['1.2']&&(K().lessons['1.2'].intros||0)>0;
   if((K().hellos||0)<3||!seen12){K().hellos=(K().hellos||0)+1;q('This is do.',signs(['do','mi','so']));
