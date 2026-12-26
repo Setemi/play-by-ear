@@ -10,10 +10,9 @@ const LV=[['n','Notes',3],['c','Chords',5],['r','Naming',5],['i','Inversions',6]
 const limit=l=>LIMIT[l]+(mic&&!midi?MIC[l]:0);
 const LEN=120,KNOWN=3,NEWGROUPS=2,NEWITEMS=8,GAP=[0,1,2,5,12,30,60];
 const LOOPS=[[1,4,5,1],[1,5,6,4],[6,4,1,5],[2,5,1,6],[6,2,13,6]];
-const today=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
 /* A question belongs to a lesson: it is asked only when that lesson has been seen. */
-const chords=()=>[1,4,5,...(knows('Meet chord 6')?[6]:[]),...(knows('Chords 2 and 3')?[2,3]:[]),...(knows('The raised note in minor keys')?[13]:[])];
-const nums=l=>l==='n'?[5,3,2,4,...(knows('Notes 6 and 7')?[6,7]:[])]:l==='i'?chords().flatMap(c=>[c+'-1',c+'-2']):l==='m'?LOOPS.filter(x=>x.every(c=>chords().includes(c))).map(x=>x.join('-')):chords();
+const chords=()=>[1,4,5,...(knows('Meet chord 6')?[6]:[]),...(knows('Chords 2 and 3')?[2,3]:[]),...(knows('The raised note in minor keys')?[13]:[]),...(knows('Chord 7, the squeezed chord')?[7]:[])];
+const nums=l=>l==='n'?[5,3,2,4,...(knows('Notes 6 and 7')?[6,7]:[])]:l==='i'?chords().filter(c=>c!==7).flatMap(c=>[c+'-1',c+'-2']):l==='m'?LOOPS.filter(x=>x.every(c=>chords().includes(c))).map(x=>x.join('-')):chords();
 const taught=(l,k)=>l==='n'?knows('Use numbers for the notes')&&(!k||knows('Know a key without counting')):l==='c'||l==='r'?knows('Move the same shape')&&(!k||knows('Chords that use a black key')):knows('See the root in any shape');
 /* The keys that the course has reached, in the order of RING, so that each new key is close to one already known. */
 const reached=()=>{const st=P().stage,s=new Set([0]);STAGES.forEach((x,i)=>{if(i<st||i===st&&seenN(i)>=x.kf)x.keys.forEach(k=>s.add(k))});return RING.filter(k=>s.has(k))};
@@ -29,7 +28,7 @@ function mark(x,ok,sec){const p=P(),d=today(),r=p.qr[x.id]||(p.qr[x.id]=[0,0,0,0
 /* How many new groups, such as the chords of G, have been started today. */
 const groups=()=>{const q=P().qd;return q&&q[0]===today()?q[1]:0},start=()=>{P().qd=[today(),groups()+1]};
 /* A chord that is known also proves the note it is built on, and an inversion proves its chord, so the easier question need not come back. */
-const covered=x=>x.l==='n'?str(id(x.k,'c',x.n))>=KNOWN:x.l==='c'&&[1,2].every(v=>str(id(x.k,'i',x.n+'-'+v))>=KNOWN);
+const covered=x=>x.l==='n'?str(id(x.k,'c',x.n))>=KNOWN:x.l==='c'&&x.n!==7&&[1,2].every(v=>str(id(x.k,'i',x.n+'-'+v))>=KNOWN);
 /* Choose the next question: missed or slow ones first, then those due for review, with something new after every two of them. */
 function choose(only,log,prev){const d=today(),recent=log.slice(-2).map(x=>x.id),n=x=>log.filter(y=>y.id===x.id).length,all=open(only).filter(x=>!recent.includes(x.id)&&n(x)<(str(x.id)?3:4));
  const rank=x=>!str(x.id)?0:str(x.id)>1?1:2,order1=x=>RING.indexOf(x.k)*2+'ncrim'.indexOf(x.l),again=all.filter(x=>n(x)&&!log.findLast(y=>y.id===x.id).fast),since=log.length-1-log.findLastIndex(x=>x.fresh);
@@ -48,8 +47,8 @@ const count=(ks,l,s=KNOWN)=>{const a=ks.flatMap(k=>items(k,l));return[a.filter(x
 const goal=si=>si?STAGES[si].keys.filter((k,i,a)=>a.indexOf(k)===i):[0,7],stageDone=si=>goal(si).filter(k=>done(k,si?'c':'n')).length;
 
 /* ---- one question, answered on the screen, by cable or through the microphone ---- */
-const rnd=a=>a[Math.floor(Math.random()*a.length)],pc=m=>mod(m,12),qual=c=>[2,3,6].includes(c)?'minor':'major';
-const chordPcs=c=>{const r=pc(T+SC[rt(c)-1]);return[r,(r+(qual(c)==='minor'?3:4))%12,(r+7)%12]};
+const rnd=a=>a[Math.floor(Math.random()*a.length)],pc=m=>mod(m,12),qual=c=>c===7?'diminished':[2,3,6].includes(c)?'minor':'major';
+const chordPcs=c=>{const r=pc(T+SC[rt(c)-1]);return[r,(r+(qual(c)==='major'?4:3))%12,(r+(c===7?6:7))%12]};
 /* The three notes in close position, with pcs[i] at the bottom, near the middle of the keyboard. */
 const shape=(p,i,from=60)=>{const a=from+mod(p[i]-from,12),b=a+mod(p[(i+1)%3]-p[i],12);return[a,b,b+mod(p[(i+2)%3]-p[(i+1)%3],12)]};
 /* Keep a shown chord on the screen keyboard. */
@@ -59,11 +58,11 @@ const dist=(a,b)=>a.reduce((s,x,i)=>s+Math.abs(x-b[i]),0);
 const nearest=(prev,p)=>[0,1,2].flatMap(i=>[-24,-12,0,12,24].map(o=>shape(p,i).map(m=>m+o))).sort((a,b)=>dist(prev,a)-dist(prev,b))[0];
 /* Each part is {p: pitch classes, low: index of the note at the bottom, near: 1 for the closest position}. cb gets whether every part was right first time, and the seconds taken. */
 function ask(parts,cb,o={}){let i=0,got=new Map,at=new Map,ok=true,help=false,prev=null,last=0,lastAt=0,over=false;const t0=performance.now(),tk=token;
- const target=()=>{const q=parts[i];return q.p.length<3?q.p.map(x=>60+mod(x,12)):q.near&&prev?nearest(prev,q.p):fitted(shape(q.p,q.low||0,q.start?55:60))};
+ const target=()=>{const q=parts[i];return q.p.length!==3||q.any?q.p.map(x=>60+mod(x,12)):q.near&&prev?nearest(prev,q.p):fitted(shape(q.p,q.low||0,q.start?55:60))};
  const showIt=()=>{help=true;got.clear();const t=target();play(t.map((m,j)=>({m,t:j*.35,d:1.4+(t.length-j)*.35,v:.6})),84);near.clear();t.forEach(m=>near.add(m));paint()};
  const miss=(m,why)=>{ok=false;showIt();o.miss?.(m,i,why,target())};
  onNote=(m,src)=>{if(tk!==token||over)return;const now=performance.now();if(src==='mic'&&m===last&&now-lastAt<1200)return;last=m;lastAt=now;const q=parts[i],h=q.p.findIndex(x=>pc(x)===pc(m));
-  if(h<0){if(!help)miss(m,'note');return}/* By cable a chord arrives almost at once, so a note touched well before the others is not part of it. */if(src==='midi'&&q.p.length===3)for(const[j,t]of at)if(now-t>2500){got.delete(j);at.delete(j)}if(got.has(h))return;got.set(h,m);at.set(h,now);if(got.size<q.p.length)return;
+  if(h<0){if(!help)miss(m,'note');return}/* By cable a chord arrives almost at once, so a note touched well before the others is not part of it. */if(src==='midi'&&(q.low!=null||q.near))for(const[j,t]of at)if(now-t>2500){got.delete(j);at.delete(j)}if(got.has(h))return;got.set(h,m);at.set(h,now);if(got.size<q.p.length)return;
   const v=[...got.values()].sort((a,b)=>a-b);
   if(q.p.length===3&&(q.low!=null||q.near)){const wide=v[2]-v[0]>11,low=q.low!=null&&pc(v[0])!==pc(q.p[q.low]),far=q.near&&prev&&!wide&&dist(prev,v)>dist(prev,nearest(prev,q.p));
    if(wide||low||far){if(help){got.clear();o.again?.(i,wide?'wide':low?'low':'far')}else miss(v[0],wide?'wide':low?'low':'far');return}}
@@ -133,8 +132,9 @@ function drill(only){const p=P(),log=[],tk=token,met=new Set;let left=LEN,prev=n
 /* ---- three questions at the end of the Foundations task ---- */
 function foundQ(sec){const r=Math.floor(Math.random()*12),ks=reached(),k=rnd(ks);const at=(k,f)=>{inKey(k);return f()};
  if(sec==='steps'){const h=rnd([1,2]);return at(0,()=>{const m=60+r;return{w:`Play the key one ${h===1?'half':'whole'} step above ${nn(m)}`,parts:[{p:[m+h]}],a:`It is ${nn(m+h)}.`}})}
+ if(sec==='scale'&&Math.random()<.34&&ks.some(k=>k)){const k2=rnd(ks.filter(k=>k));return at(k2,()=>{const b=[1,2,3,4,5,6,7].map(deg).filter(m=>NAME[mod(m,12)][1]);return{w:`Play every black key that ${MAJ[k2]} major uses`,s:`There ${b.length===1?'is one':'are '+['','','two','three','four','five'][b.length]}. Play them in any order.`,parts:[{p:b,any:1}],a:`${b.length===1?'It is':'They are'} ${b.map(nn).join(', ')}.`}})}
  if(sec==='scale'){const n=rnd(knows('Notes 6 and 7')?[2,3,4,5,6,7]:[2,3,4,5]);return at(k,()=>({w:`Play note ${n} of ${MAJ[k]} major`,parts:[{p:[deg(n)]}],a:`It is ${N(n)}.${odd([N(n)])} ${near1(n)}`}))}
- if(sec==='int'){const[t,h]=rnd([['a second',2],['a major third',4],['a fifth',7],['a minor third',3]]),x=h===3?r:r;return at(h===3?(x+3)%12:x,()=>({w:`Play the note ${t} above ${nn(60+x)}`,parts:[{p:[60+x+h]}],a:`It is ${nn(60+x+h)}, which is ${h} half steps higher.`}))}
+ if(sec==='int'){const[t,h]=rnd([['a second',2],['a major third',4],['a fifth',7],['a minor third',3],...(knows('Fourths, sixths and sevenths')?[['a fourth',5],['a major sixth',9],['a major seventh',11]]:[])]),x=h===3?r:r;return at(h===3?(x+3)%12:x,()=>({w:`Play the note ${t} above ${nn(60+x)}`,parts:[{p:[60+x+h]}],a:`It is ${nn(60+x+h)}, which is ${h} half steps higher.`}))}
  if(sec==='chord'){const mi=rnd([0,1]),x=mi?r:r;return at(mi?(x+3)%12:x,()=>{const c=mi?6:1;return{w:`Play the chord of ${cname(c)}`,parts:[{p:chordPcs(c)}],a:`It is ${names(c).join(' ')}.${odd(names(c))} From the root, go up ${mi?'three half steps, and then four':'four half steps, and then three'}.`}})}
  if(sec==='key'){const c=rnd(chords().filter(c=>c<13));return at(k,()=>({w:`Play chord ${c} of ${MAJ[k]} major`,parts:[{p:chordPcs(c)}],a:`It is ${cname(c)}: ${names(c).join(' ')}.${odd(names(c))} Chord ${c} is always ${qual(c)}.`}))}
  if(sec==='inv'){const i=rnd([1,2]),c=rnd([1,4,5]);return at(k,()=>({w:`Play ${cname(c)} in ${POS[i]}`,s:`Three notes close together, ${WHERE_ROOT[i]}.`,parts:[{p:chordPcs(c),low:i}],a:`It is ${order(c,i)}.${odd(names(c))}`}))}
@@ -145,4 +145,4 @@ function check(sec,fin){let i=0,right=0,last='';const tk=token;quiz=true;middle(
   const h=ask(q.parts,ok=>{if(ok)right++;$('#say').innerHTML=`<span class="good">${ok?'Yes.':'That is it.'}</span> ${q.a}`;$('#qh').hidden=true;$('#qn').hidden=false},{miss:(m,_,w)=>{$('#say').textContent=(w==='note'?`That was ${nn(m)}.${odd([nn(m)])} `:w==='asked'?'':'Those are the right notes in a different position. ')+q.a+' Now play it.'},again:()=>{$('#say').textContent='Those are the right notes. Follow the outlined keys.'}});
   on('qh',()=>h.help());on('qn',next1)};
  next1()}
-return{menu,drill,ready,check,goal,stageDone,count,reached,open,choose,mark,items,LV,nearest,shape,limit,chords}})();
+return{menu,drill,ask,ready,check,goal,stageDone,count,reached,open,choose,mark,items,LV,nearest,shape,limit,chords}})();
