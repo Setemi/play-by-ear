@@ -578,7 +578,7 @@ function looper(loops,pat,key,title,intro,fin,back,o){const p=P(),nb=o.bp||4,T0=
  on('fi',fin)}
 function needs(){const p=P(),si=p.stage,o=[],u=unseen(si).length,n=Object.keys(p.sk[si]||{}).length;if(COURSE.left1(si))o.push(`You have ${COURSE.left1(si)} ${COURSE.left1(si)===1?'unit':'units'} left to pass in this stage.`);if((p.best[si]||0)<2)o.push('Reach the last set of ear questions, and do well at it on two occasions.');const w=handKeys(si)-n;if(w>0)o.push(`Play the ${si?'chord':'bass'} loop correctly three times in a row in ${w===1?(n?'one more key':'one key'):w===2?(n?'two more keys':'two different keys'):'three different keys'}.`);if(recallNeeded()){const x=recallLine();if(x)o.push(x)}return o}
 /* The first RECALL_STAGES stages ask for quick recall in their own keys before the next stage opens. The others show it on Today without asking for it. */
-const RECALL_STAGES=0,recallNeeded=()=>P().stage<RECALL_STAGES;
+const RECALL_STAGES=8,recallNeeded=()=>P().stage<RECALL_STAGES;
 function recallLine(){const si=P().stage,g=QUICK.goal(si),n=QUICK.stageDone(si);const ks=g.map(k=>MAJ[k]);return n<g.length?`Find every ${si?'chord':'note'} at a steady pace in ${ks.slice(0,-1).join(', ')} and ${ks[ks.length-1]}. So far you have finished ${n} of these ${g.length} keys.`:''}
 function readyUp(){return P().stage<STAGES.length-1&&!needs().length}
 function did(k){const p=P();if(p.today!==day()){p.today=day();p.did={};p.days=(p.days||0)+1;p.sd[p.stage]=(p.sd[p.stage]||0)+1}p.did[k]=1;save()}
