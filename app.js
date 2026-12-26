@@ -142,7 +142,7 @@ function inputs(){$('#inp').innerHTML='<span class="pw">'+IC.wave+'</span><span 
 function pitch(x,sr,thr=.004){const N=x.length;let e=0;for(let i=0;i<N;i++)e+=x[i]*x[i];const rms=Math.sqrt(e/N);if(rms<thr)return{rms,m:0};
  const lo=Math.floor(sr/1200),hi=Math.min(Math.floor(sr/60),N>>1),W=N-hi,r=new Float32Array(hi+2);let mx=0;
  for(let L=lo;L<=hi;L++){let a=0,b=0,c=0;for(let i=0;i<W;i+=2){const p=x[i],q=x[i+L];a+=p*q;b+=p*p;c+=q*q}r[L]=a/Math.sqrt(b*c+1e-9);}
- let L=lo;while(L<hi&&r[L]>.3)L++;for(let i=L;i<=hi;i++)mx=Math.max(mx,r[i]);if(mx<.8)return{rms,m:0};
+ let L=lo;while(L<hi&&r[L]>.3)L++;for(let i=L;i<=hi;i++)mx=Math.max(mx,r[i]);if(mx<(rms>thr*3?.7:.8))return{rms,m:0};
  for(let i=L+1;i<hi;i++)if(r[i]>mx*.93&&r[i]>=r[i-1]&&r[i]>=r[i+1]){const d=(r[i-1]-r[i+1])/(2*(r[i-1]-2*r[i]+r[i+1])||1);return{rms,m:69+12*Math.log2(sr/(i+d)/440)}}
  return{rms,m:0}}
 /* The microphone. The level and the note heard are shown beside "Listening", the quiet level of the room is measured so that the threshold suits it, and a microphone can be chosen. */
@@ -153,8 +153,8 @@ async function micOn(){if(mic){mic.s.getTracks().forEach(t=>t.stop());clearInter
  const a=ac.createAnalyser();a.fftSize=4096;ac.createMediaStreamSource(s).connect(a);const x=new Float32Array(4096);let last=0,n=0,sent=0,env=0,floor=.002,peak=0,shown=0,heardOne=false,t0=performance.now(),said='';const bar=$('#lvl'),fill=$('#lvlf'),note=$('#lvln');bar.hidden=false;
  const i=setInterval(()=>{a.getFloatTimeDomainData(x);let e=0;for(let k=0;k<x.length;k+=2)e+=x[k]*x[k];const rms=Math.sqrt(e/(x.length/2));peak=Math.max(peak,rms);
   /* The room's quiet level: it follows a drop quickly and a rise slowly. The threshold sits well above it. */
-  floor=rms<floor?rms:Math.min(rms,floor*1.01+1e-5);const thr=Math.max(.0015,floor*4);
-  shown=Math.max(Math.min(100,100*Math.log10(1+rms*60)),shown*.85);fill.style.width=Math.round(shown)+'%';fill.classList.toggle('on',rms>thr);
+  floor=rms<floor?rms:Math.min(rms,floor*1.01+1e-5);const thr=Math.max(.0006,floor*2.2);
+  /* The bar shows the level against the threshold: the threshold sits a quarter of the way along, so that a faint sound still moves it. */shown=Math.max(Math.min(100,25*Math.log2(1+3*rms/thr)),shown*.85);fill.style.width=Math.round(shown)+'%';fill.classList.toggle('on',rms>thr);
   if(performance.now()<busy){last=sent=0;note.textContent='';return}const f=pitch(x,ac.sampleRate,thr);
   if(f.rms<thr||f.rms<env*.25)sent=0;const jump=f.rms>env*1.6;env=Math.max(f.rms,env*.93);
   const m=f.m&&Math.abs(f.m-Math.round(f.m))<.38?Math.round(f.m):0;if(m&&m===last)n++;else{n=1;last=m}
