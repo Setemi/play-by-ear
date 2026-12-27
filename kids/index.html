@@ -236,11 +236,11 @@ const chord=(ms,delay=0,dur=1.2,vel=.6,ft=false)=>ms.forEach(m=>note(m,delay,dur
 /* ---------- abort-able waiting ---------- */
 let gen=0,pend=null,listener=null,tapFn=null;
 const acts={};
-function abortAll(){gen++;listener=null;tapFn=null;for(const k in acts)delete acts[k];if(pend){const r=pend;pend=null;r('abort')}try{tts&&tts.stop()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}}
+function abortAll(){gen++;recTurn++;recHush();listener=null;tapFn=null;for(const k in acts)delete acts[k];if(pend){const r=pend;pend=null;r('abort')}try{tts&&tts.stop()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}}
 async function nap(ms){const g=gen;await sleep(ms);if(g!==gen)throw 'abort'}
 let pendingKey=null;
 function wait(setup){return new Promise((res,rej)=>{pend=rej;setup(v=>{pend=null;res(v)});if(listener&&pendingKey&&performance.now()-pendingKey.t<5000){const m=pendingKey.m;pendingKey=null;listener(m)}})}
-const hush=()=>{try{tts&&tts.stop()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}};
+const hush=()=>{recTurn++;recHush();try{tts&&tts.stop()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}};
 const tap=()=>wait(done=>{tapFn=v=>{tapFn=null;done(v)}});
 
 /* ---------- speech ---------- */
@@ -254,7 +254,29 @@ const PACE={slow:.78,normal:.92,quick:1.06};
 const enVoices=()=>window.speechSynthesis?speechSynthesis.getVoices().filter(v=>/^en([-_]|$)/i.test(v.lang)):[];
 const defaultVoice=vs=>vs.find(v=>/Samantha|Serena|Karen|Moira|Google UK English Female|Natural/i.test(v.name))||vs[0]||null;
 const browserVoice=()=>{const vs=enVoices();return vs.find(v=>v.voiceURI===voicePref.id)||defaultVoice(vs)};
-async function speakNow(text){const cap=(4000+text.length*120)/(PACE[voicePref.pace]||.92),rate=PACE[voicePref.pace]||.92;
+/* recorded voices, next to this page in voice/<id>/. index.txt lists the sentences that have a recording. A sentence without one uses the voice of the device. */
+const RECV=[['heart','Heart','American'],['emma','Emma','British'],['michael','Michael','American'],['george','George','British']],recIdx={};
+const hash53=t=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return (4294967296*(2097151&b)+(a>>>0)).toString(16)};
+const sentences=t=>(t.match(/[^.!?]+[.!?]+["”’)]*|[^.!?]+$/g)||[]).map(x=>x.trim()).filter(Boolean);
+let recReady=null,recAudio=null,recStop=null;
+function loadRec(){if(recReady)return recReady;if(!window.fetch||!/^https?:$/.test(location.protocol)||tts)return Promise.resolve();
+  return recReady=fetch('voice/list.txt',{cache:'no-cache'}).then(r=>r.ok?r.text():'').catch(()=>'').then(L=>Promise.all(RECV.filter(v=>L.split(/\s+/).includes(v[0])).map(async([id])=>{try{const r=await fetch('voice/'+id+'/index.txt',{cache:'no-cache'});if(!r.ok)return;const t=(await r.text()).trim().split('\n');if(t.length>50&&/^[0-9a-f]+$/.test(t[0]))recIdx[id]=new Set(t)}catch(e){}})))}
+/* choices made before the recordings existed do not count: those voices all sounded the same on some tablets */
+const recVoice=()=>{if(voicePref.v===2&&voicePref.id&&!voicePref.id.startsWith('rec:'))return null;const w=(voicePref.id||'').slice(4);return recIdx[w]?w:(RECV.find(v=>recIdx[v[0]])||[null])[0]};
+/* keep a sound ready, so that sentences follow each other without a gap */
+const recBuf=new Map();
+function recGet(v,h){const k=v+'/'+h;if(!recBuf.has(k)){recBuf.set(k,fetch('voice/'+k+'.ogg').then(r=>r.ok?r.blob():Promise.reject()).then(b=>URL.createObjectURL(b)));if(recBuf.size>60){const o=recBuf.keys().next().value,p=recBuf.get(o);recBuf.delete(o);p.then(u=>setTimeout(()=>URL.revokeObjectURL(u),20000)).catch(()=>{})}}return recBuf.get(k)}
+function recHush(){const f=recStop;recStop=null;if(recAudio)recAudio.pause();if(f)f('stopped')}
+/* returns 'done', 'stopped' or 'failed' */
+async function recPlay(v,h){let u;const mine=recTurn;try{u=await Promise.race([recGet(v,h),sleep(4000).then(()=>Promise.reject())])}catch(e){recBuf.delete(v+'/'+h);return mine===recTurn?'failed':'stopped'}
+  if(mine!==recTurn)return 'stopped';const a=recAudio||(recAudio=new Audio());a.src=u;a.preservesPitch=true;a.defaultPlaybackRate=a.playbackRate={slow:.85,normal:1,quick:1.15}[voicePref.pace]||1;
+  return new Promise(res=>{const t=setTimeout(()=>end('failed'),20000),end=x=>{clearTimeout(t);a.onended=a.onerror=null;if(recStop===end)recStop=null;res(x)};recStop=end;a.onended=()=>end('done');a.onerror=()=>end('failed');a.play().catch(()=>end('failed'))})}
+let recTurn=0;
+async function speakNow(text){await loadRec();const v=!tts&&recVoice();if(!v)return deviceSpeak(text);
+  const mine=++recTurn,S=sentences(text),H=S.map(hash53);H.forEach(h=>{if(recIdx[v].has(h))recGet(v,h).catch(()=>{})});
+  for(let i=0;i<S.length;i++){if(mine!==recTurn)return;if(recIdx[v].has(H[i])){const r=await recPlay(v,H[i]);if(r==='stopped')return;if(r==='done'){await sleep(i<S.length-1?160:0);continue}}
+    if(mine!==recTurn)return;await deviceSpeak(S[i])}}
+async function deviceSpeak(text){const cap=(4000+text.length*120)/(PACE[voicePref.pace]||.92),rate=PACE[voicePref.pace]||.92;
   if(tts){try{await Promise.race([tts.speak(text,{voice:['buttery','airy','glassy','rounded'].includes(voicePref.claude)?voicePref.claude:'rounded',rate:Math.max(.7,rate+.03)}).catch(()=>{}),sleep(cap)])}catch(e){}}
   else if(window.speechSynthesis&&window.SpeechSynthesisUtterance){try{const u=new SpeechSynthesisUtterance(text),v=browserVoice();if(v){u.voice=v;u.lang=v.lang}u.rate=rate;u.pitch=1;await Promise.race([new Promise(r=>{u.onend=r;u.onerror=r;speechSynthesis.speak(u)}),sleep(cap)])}catch(e){}}}
 async function say(text){
@@ -269,8 +291,9 @@ function voiceLabel(v){let region='';try{const r=v.lang.split(/[-_]/)[1];region=
   return {n:n&&!/^(Male|Female)$/i.test(n)?n:(/^Google/i.test(v.name)?'Google':'Voice')+(n?' '+n.toLowerCase():''),region}}
 function voiceChoices(){
   if(tts)return [['buttery','Buttery'],['airy','Airy'],['glassy','Glassy'],['rounded','Rounded']].map(([id,n])=>({id,n,region:'',on:(voicePref.claude||'rounded')===id}));
-  const cur=browserVoice(),seen={};return enVoices().map(v=>({...voiceLabel(v),id:v.voiceURI,on:!!cur&&v.voiceURI===cur.voiceURI})).sort((a,b)=>a.region.localeCompare(b.region)||a.n.localeCompare(b.n)).map(x=>{const k=x.n+x.region;seen[k]=(seen[k]||0)+1;return seen[k]>1?{...x,n:x.n+' '+seen[k]}:x})}
+  const rv=recVoice(),cur=rv?null:browserVoice(),seen={},rec=RECV.filter(v=>recIdx[v[0]]).map(([id,n,r])=>({id:'rec:'+id,n:n+' ('+r+')',region:'Recorded voices',on:rv===id}));return [...rec,...enVoices().map(v=>({...voiceLabel(v),id:v.voiceURI,on:!!cur&&v.voiceURI===cur.voiceURI})).sort((a,b)=>a.region.localeCompare(b.region)||a.n.localeCompare(b.n)).map(x=>{const k=x.n+x.region;seen[k]=(seen[k]||0)+1;return seen[k]>1?{...x,n:x.n+' '+seen[k]}:x})].map(x=>x.region==='Recorded voices'?x:{...x,region:x.region&&rec.length?'Voices on this device: '+x.region:x.region})}
 async function voicePage(){
+  await loadRec();
   if(!tts&&window.speechSynthesis&&!enVoices().length)await new Promise(r=>{const t=setTimeout(r,1500);speechSynthesis.addEventListener('voiceschanged',()=>{clearTimeout(t);r()},{once:true})});
   const sample=()=>{hush();setTimeout(()=>speakNow('Hello. This is my voice. Let’s play the piano together.'),80)};
   while(true){const vs=voiceChoices(),groups=[...new Set(vs.map(v=>v.region))];
@@ -279,7 +302,7 @@ async function voicePage(){
       :'<p class="sub">This browser has no English voices yet. On an Android tablet, open Settings, search for “Text-to-speech”, and install the English voice. Then reload this page.</p>')+
       '<div class="row" style="justify-content:center;margin-top:10px">'+(vs.length?'<button class="again" data-v="hear">Hear it again</button>':'')+'<button class="big" data-v="end">Done</button></div></div>';
     const a=await tap();if(a==='end'){hush();return}
-    if(a[0]==='v'){const v=vs[+a.slice(1)];if(tts)voicePref.claude=v.id;else voicePref.id=v.id;saveVoice()}
+    if(a[0]==='v'){const v=vs[+a.slice(1)];if(tts)voicePref.claude=v.id;else{voicePref.id=v.id;voicePref.v=2}saveVoice()}
     if(a[0]==='p'){voicePref.pace=a.slice(1);saveVoice()}
     sample()}}
 
@@ -2963,6 +2986,7 @@ try{window.claude?.hot?.snapshot?.(()=>({kid}))}catch(e){}
 try{if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.claude?.hot?.data)}catch(e){showKids()}
 initMidi();syncDb();
 try{window.speechSynthesis&&speechSynthesis.getVoices()}catch(e){}
+loadRec().catch(()=>{});
 (async()=>{try{const c=window.claude;if(c&&c.use)tts=await c.use('tts')}catch(e){tts=null}})();
 }
 </script>
