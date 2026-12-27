@@ -1113,7 +1113,7 @@ Object.assign(L,{
 
  '3.2':{name:'Sing it back',strand:'Ear',async intro(){
    q('Listen, sing, then play.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>'+kb(48,84));centerKb(64);
-   await show('Listen, sing, then play.',0,'In this game, I will play a little tune without its names. Your job is to sing it back with the key names. Then play it on the piano. The home note is C.');
+   await show('Listen, sing, then play.',0,'Today you will learn to play a tune that you hear. I will play a little tune, and I will not tell you its names. First you sing it, and then you find its keys on the piano. The home note is C.');
    await homeIn(0);for(const m of [60,62,64]){note(m,0,.6);await nap(700)}
    setPic(signs(['C','D','E']));await show('C, D, E.',300,'That tune was C, D, E. Here it is again. Sing C, D, E along with the piano.');
    for(const [i,m] of [[0,60],[1,62],[2,64]]){$('#sg'+i).classList.add('lit');lightKey(m,600);note(m,0,.6);await nap(750);$('#sg'+i).classList.remove('lit')}
@@ -1138,11 +1138,12 @@ Object.assign(L,{
 
  '3.3':{name:'A tune can move',strand:'Keys',async intro(){
    const st=lst('3.3'),keys=st.lvl>=2?[0,7,5]:[0,7];
-   q('A tune can start on any key.',kb(48,84));centerKb(64);
-   await show('A tune can start on any key.',0,'The home note is not always C. Any key can be home. Listen to the same tune from '+(keys.length===3?'three':'two')+' different homes.');
-   for(const k of keys){const d=60+k;hint(m=>m===d);await show('Home is '+KEYNAME[k]+'.',0,'Here, the home note is '+KEYNAME[k]+'.');await homeIn(k);
-     for(const s of ['C','D','E','G','A']){const m=d+DEG[s];lightKey(m,500);note(m,0,.5);await nap(560)}await nap(400)}
-   hint(()=>false);await show('The same tune, a new home.',500,'It sounded like the same tune each time. Only the home note moved.');
+   q('A tune can move.',kb(48,84));centerKb(64);
+   await show('A tune can move.',0,'Today you will learn that a tune can be played from any key. The home note is not always C. Any key can be home. Listen to the same tune from '+(keys.length===3?'three':'two')+' different homes.');
+   for(const k of keys){const d=60+k,p=['C','D','E','D','C'];q('Home is '+KEYNAME[k]+'.',signs(p,d)+kb(48,84));centerKb(d+2);showKeys(d);await say('Here, the home note is '+KEYNAME[k]+'.');await homeIn(k);
+     nameKeys(false,m=>[d,d+2,d+4].includes(m));await say('The tune goes '+tuneName(p,d)+'.');for(const [i,x] of p.entries()){const m=d+DEG[x];$('#sg'+i).classList.add('lit');lightKey(m,500);note(m,0,.5);await nap(620);$('#sg'+i).classList.remove('lit')}await nap(400)}
+   noKeys();
+   hint(()=>false);await show('The same tune, a new home.',500,'The key names changed, but it sounded like the same tune each time. Each time, it went one step higher, one more step higher, and then back home.');
    await show('Now you try.',300,'Now it is your turn. I have lit up the home note to help you.');await L['3.3'].q();
    },
    async q(){
@@ -1201,7 +1202,7 @@ Object.assign(L,{
      setPic(rhySvg(['ta','ti','ta','rest']));await show('Mixed together.',0,'Now they are mixed together: '+w.one+', '+w.two+', '+w.one+', rest. First you will hear four clicks to get ready. Then tap the rhythm while the clicks keep the beat.');
      await playCard(['ta','ti','ta','rest'],true);}
    else{q('Rhythm.',box(rhySvg(['ta','ta','ta','ta'])));
-     const W1=w.one[0].toUpperCase()+w.one.slice(1),W2=w.two[0].toUpperCase()+w.two.slice(1);await show(W1+': one sound on one beat.',0,'Music has a steady beat, like your heart beating. '+W1+' is one sound on one beat. Listen: '+[w.one,w.one,w.one,w.one].join(', ')+'.');
+     const W1=w.one[0].toUpperCase()+w.one.slice(1),W2=w.two[0].toUpperCase()+w.two.slice(1);await show(W1+': one sound on one beat.',0,'Today you will learn rhythm. Rhythm tells you when to play each note. Music has a steady beat, like your heart beating. '+W1+' is one sound on one beat. Listen: '+[w.one,w.one,w.one,w.one].join(', ')+'.');
      await playCard(['ta','ta','ta','ta'],true);
      await show('Count the beats: one, two, three, four.',0,'You can count the beats too. Count with me: one, two, three, four.');await playCard(['ta','ta','ta','ta'],true);
      setPic(rhySvg(['ti','ti','ti','ti']));await show(W2+': two quick sounds, one beat.',0,W2+' is two quick sounds on one beat. Listen: '+[w.two,w.two,w.two,w.two].join(', ')+'.');
@@ -1284,14 +1285,15 @@ const TRN={C:'C major',D:'D minor',E:'E minor',F:'F major',G:'G major',A:'A mino
 const pcsOf=ms=>[...new Set(ms.map(m=>m%12))];
 const NOTE_NAME=m=>({0:'C',1:'C sharp',2:'D',3:'E flat',4:'E',5:'F',6:'F sharp',7:'G',8:'A flat',9:'A',10:'B flat',11:'B'})[m%12];
 function mstaff(items,clef,opt){
-  opt=opt||{};const y=p=>(opt.y0||150)-p*12,W=opt.w||560;let h='<svg class="staff" viewBox="0 0 '+W+' '+(opt.h||220)+'" role="img" aria-label="music">';
+  opt=opt||{};if(!opt.y0&&items.some(it=>it.ps.some(p=>p>=10)))opt={...opt,y0:182,h:236};const y=p=>(opt.y0||150)-p*12,W=opt.w||560;let h='<svg class="staff" viewBox="0 0 '+W+' '+(opt.h||220)+'" role="img" aria-label="music">';
   for(let i=0;i<5;i++)h+='<line x1="10" x2="'+(W-10)+'" y1="'+y(i*2)+'" y2="'+y(i*2)+'"/>';
   h+=clef==='bass'?'<text class="clef" x="22" y="'+(y(6)+60)+'" font-size="92">&#119074;</text>':'<text class="clef" x="18" y="'+(y(2)+34)+'" font-size="106">&#119070;</text>';
-  (opt.bars||[]).forEach(x=>{h+='<line x1="'+x+'" x2="'+x+'" y1="'+y(8)+'" y2="'+y(0)+'"/>'});
+  (opt.bars||[]).forEach(x=>{h+='<line x1="'+x+'" x2="'+x+'" y1="'+y(8)+'" y2="'+y(0)+'"'+(opt.barHot?' style="stroke:var(--lead);stroke-width:7"':'')+'/>'});
   if(opt.end)h+='<line x1="'+(W-22)+'" x2="'+(W-22)+'" y1="'+y(8)+'" y2="'+y(0)+'"/><rect x="'+(W-16)+'" y="'+y(8)+'" width="6" height="'+(y(0)-y(8))+'" fill="var(--ink)"/>';
   items.forEach(it=>{const x=it.x;
     for(const p of it.ps){for(let q=-2;q>=p;q-=2)h+='<line x1="'+(x-24)+'" x2="'+(x+24)+'" y1="'+y(q)+'" y2="'+y(q)+'"/>';for(let q=10;q<=p;q+=2)h+='<line x1="'+(x-24)+'" x2="'+(x+24)+'" y1="'+y(q)+'" y2="'+y(q)+'"/>'}
     const col=it.a?'var(--lead)':'var(--ink)';
+    if(it.u)h+='<text x="'+x+'" y="210" text-anchor="middle" style="font:700 28px Andika,sans-serif;fill:'+col+'">'+it.u+'</text>';
     if(it.t)h+='<text x="'+(x+22)+'" y="'+(y(it.ps[0])+9)+'" style="font:700 26px Andika,sans-serif;paint-order:stroke;stroke:var(--bg);stroke-width:8px;stroke-linejoin:round;fill:'+col+'">'+it.t+'</text>';
     it.ps.forEach(p=>{h+=it.hollow?'<ellipse cx="'+x+'" cy="'+y(p)+'" rx="13" ry="9" transform="rotate(-20 '+x+' '+y(p)+')" fill="none" style="stroke:'+col+';stroke-width:3.5"/>':'<ellipse cx="'+x+'" cy="'+y(p)+'" rx="14" ry="10" transform="rotate(-20 '+x+' '+y(p)+')" fill="'+col+'"/>'});
     if(it.stem){const top=Math.max(...it.ps),up=top<4;h+='<line x1="'+(up?x+12:x-12)+'" x2="'+(up?x+12:x-12)+'" y1="'+y(up?Math.min(...it.ps):top)+'" y2="'+(up?y(top)-62:y(Math.min(...it.ps))+62)+'" style="stroke:'+col+';stroke-width:3"/>'}
@@ -1317,7 +1319,7 @@ const TUNES45=[[0,1,2,3,4,3,2],[4,3,2,1,0,1,0],[0,2,4,2,0,1,0],[2,2,3,4,4,3,2],[
 Object.assign(L,{
  '4.1':{name:'Listen for F and B',strand:'Ear',async intro(){
    q('Listen for F and B.',signs([...ALL7,'hC'])+kb(48,84));centerKb(65);
-   await show('Listen for F and B.',0,'You can hear five notes. Today we listen for the last two white keys: F and B. They are called leaning notes, because they want to move to the note next to them.');
+   await show('Listen for F and B.',0,'You can name five notes by listening. Today you will learn how the last two white keys sound: F and B. They are called leaning notes, because they want to move to the note next to them.');
    $('#sg3').classList.add('lit');note(65,0,1);await show('This is F.',300,'This is F. It is the white key just to the right of E.');
    note(65,0,.8);await nap(900);note(64,0,1);await show('F leans lower, to E.',800,'F leans lower, to E. Listen to F, and then to E.');$('#sg3').classList.remove('lit');
    $('#sg6').classList.add('lit');note(71,0,1);await show('This is B.',300,'This is B. It is the white key just to the right of A.');
@@ -1453,11 +1455,15 @@ Object.assign(L,{
 
  '4.5':{name:'Read and play a new tune',strand:'Reading',n:4,unit:'tune',async intro(){
    const t=[0,1,2,3,4,3,2];
-   q('Read and play.',box(mstaff(t.map((p,i)=>({x:110+i*64,ps:[p-2],stem:1,hollow:i===6})),'treble',{bars:[110+3.5*64],end:1})));
-   await show('Read and play.',0,withNum('Now you will read a whole tune. Put your right thumb on middle C, and one finger on each key up to G. Read one note at a time, from left to right, and play it.'));
-   for(let i=0;i<t.length;i++){setPic(mstaff(t.map((p,j)=>({x:110+j*64,ps:[p-2],stem:1,hollow:j===6,a:j===i})),'treble',{bars:[110+3.5*64],end:1}));note(TP(t[i]-2),0,i===6?1.2:.55);await nap(i===6?1300:650)}
-   await show('Bar lines.',500,'This tall line is a bar line. It cuts the music into bars. Each bar here has four beats. The two lines at the end mean the tune has finished.');
-   await show('Filled notes are one beat. Hollow notes are two.',500,'A filled note with a stem is a ta: one beat. A hollow note is called a half note. It lasts two beats, so hold it down while you count two.');
+   const pic=(a,names,o={})=>mstaff(t.map((p,i)=>({x:110+i*64,ps:[p-2],stem:1,hollow:i===6,a:i===a,u:names?letterOf(TP(p-2)%12):''})),'treble',{bars:[110+3.5*64],end:1,...o});
+   q('This is a tune.',box(pic(-1)));
+   await show('This is a tune.',400,'Today you will learn to read a whole tune. You can read every one of these notes. Read them one at a time, from left to right.');
+   setPic(pic(-1,true));await show('Here are the key names.',300,'Here is the name of each note. Say the names as I play them.');
+   for(let i=0;i<t.length;i++){setPic(pic(i,true));setPr(letterOf(TP(t[i]-2)%12));note(TP(t[i]-2),0,i===6?1.2:.55);await nap(i===6?1500:800)}
+   setPic(pic(-1,true,{barHot:1}));await show('This is a bar line.',600,'This tall line is a bar line. It cuts the music into bars. Each bar here has four beats.');
+   setPic(pic(0,true));await show('A filled note is one beat.',500,'A filled note with a stem is a ta. It lasts one beat.');
+   setPic(pic(6,true));note(TP(t[6]-2),0,1.4);await show('A hollow note is two beats.',500,'This hollow note is called a half note. It lasts two beats, so hold it down while you count two.');
+   setPic(pic(-1));await show('The two lines are the end.',400,'The two lines on the right side mean that the tune has finished.');
    await show('Now you try.',300,'Now it is your turn. If you slip, just keep going.');await L['4.5'].q();
    },
    async q(rev,idx){
@@ -1479,10 +1485,11 @@ Object.assign(L,{
      for(const [i,m,t] of [[0,60,withNum('Now we read together. Put your right thumb on middle C, and play it.')],[1,62,withNum('Your pointing finger goes on D. Play it.')],[2,64,withNum('Your middle finger goes on E. Play it.')],[3,65,withNum('Your ring finger goes on F. That is the finger next to your little finger. Play it.')],[4,67,withNum('Your little finger goes on G. Play it.')]]){
        setPic(mstaff([{x:300,ps:[i-2],a:1}],'treble'));hint(x=>x===m);await say(t);await findExact(m,i?NOTE_NAME(m):'middle C',i?'':LMK['middle C'][1])}
      hint(()=>false);
-     let [ms,draw]=mk([0,1,2,1,0,1,0]);q('Follow the notes and the lights.',box(draw(0))+kb(48,84));centerKb(62);
-     await say('Now read this tune. Look at each coloured note. I will light its key to help you.');await runTune(ms,draw,true);await fbSay('Well done. You played the whole tune.',300);
-     [ms,draw]=mk([0,1,2,3,2,1,0]);q('Now with no lights.',box(draw(0))+kb(48,84));centerKb(62);
-     await say('Now read this tune with no lights. Look at each coloured note, and play it. If you slip, just keep going.');const r=await runTune(ms,draw);
+     const mkN=t=>{const ps=t.map(x=>x-2);return a=>mstaff(ps.map((p,i)=>({x:110+i*64,ps:[p],stem:1,hollow:i===ps.length-1,a:i===a,u:letterOf(TP(p)%12)})),'treble',{bars:[110+3.5*64],end:1})};
+     let [ms,draw]=mk([0,1,2,1,0,1,0]);const named=mkN([0,1,2,1,0,1,0]);q('Play the tune with its names.',box(named(0))+kb(48,84));centerKb(62);
+     await say('Now play this tune. The name of each note is under it. Say each name as you play it.');await runTune(ms,named);await fbSay('Well done. You played the whole tune.',300);
+     [ms,draw]=mk([0,1,2,3,2,1,0]);q('Now the names are covered.',box(draw(0))+kb(48,84));centerKb(62);
+     await say('Now I have covered the names. Read each note from the staff. Start at middle C, and look for the steps. If you slip, just keep going.');const r=await runTune(ms,draw);
      await fbSay('Well done. You read the whole tune.',300);if(r.bad)await fixSlip(ms,r.bad,draw,'the '+ORD[r.bad.k]+' note');
    }},
 
@@ -1808,7 +1815,7 @@ Object.assign(L,{
  '3.7':{name:'Loud and soft',strand:'Keys',needs:'piano',after:'3.5',async intro(){
    const lv=lst('3.7').lvl||1;
    if(lv===1){q('Loud and soft.',kb(48,84));centerKb(64);
-     await show('Loud and soft.',0,'A piano can play loudly, and it can play softly. Listen to the same note twice.');
+     await show('Loud and soft.',0,'Today you will learn to play loudly and softly. Listen to the same note twice.');
      lightKey(60,900);note(60,0,1,LOUD);await nap(1200);await show('That was loud.',400,'That note was loud.');lightKey(60,900);note(60,0,1,SOFT);await nap(1200);await show('That was soft.',400,'That note was soft. I played the same key both times. Only how hard I pressed it changed.');
      await show('Firm fingers, gentle fingers.',300,'To play a loud note, press the key firmly. To play a soft note, press the key gently.')}
    else{q('Two letters.',box(vmark(['f','p'])));
@@ -1837,8 +1844,8 @@ Object.assign(L,{
    const lv=lst('3.7').lvl||1;q('Play with me.',(lv>=2?box(vmark(['p'])):'')+kb(48,84));centerKb(60);let base=null;
    for(const x of ['soft','loud']){if(lv>=2)setPic(vmark([x==='loud'?'f':'p']));setPr('Play one '+x+' note.');
      await say(x==='soft'?(lv>=2?'Now we play together. This curly p means play softly. ':'Now we play together. ')+'Press any key gently, and play one soft note.':(lv>=2?'This curly f means play loudly. ':'')+'Now press the same key firmly, and play one loud note.');
-     for(let n=0;n<3;n++){const m=await key1(),v=onT[m].v;if(x==='soft'){if(v<=75||n===2){base=Math.min(v,75);await fbSay(v<=75?'That is right. That note was soft.':'Thank you. Listen to a softer note.',300);if(v>75){note(m,0,.9,SOFT);await nap(1100)}break}await fbSay('That note was a little too loud. Press the key more gently.')}
-       else{if(v>=base+GAP||n===2){await fbSay(v>=base+GAP?'That is right. That note was loud.':'Thank you. Listen to a louder note.',300);if(v<base+GAP){note(m,0,.9,LOUD);await nap(1100)}break}await fbSay('That note was still soft. Press the key more firmly.')}}}
+     for(let n=0;n<3;n++){const m=await key1(),v=onT[m].v;if(x==='soft'){if(v<=75||n===2){base=Math.min(v,75);await fbSay(v<=75?'That is right. That note was soft.':'That note was loud. Here is a softer one. Listen.',300);if(v>75){note(m,0,.9,SOFT);await nap(1100)}break}await fbSay('That note was a little too loud. Press the key more gently.')}
+       else{if(v>=base+GAP||n===2){await fbSay(v>=base+GAP?'That is right. That note was loud.':'That note was soft. Here is a louder one. Listen.',300);if(v<base+GAP){note(m,0,.9,LOUD);await nap(1100)}break}await fbSay('That note was still soft. Press the key more firmly.')}}}
    await say('Now play two notes, one after the other.');await L['3.7'].q(false,0)},
    done(r){const st=lst('3.7');if(r>=8&&(st.lvl||1)<2){st.lvl=2;st.intros=0;return false}return (st.lvl||1)>=2&&r>=9}},
  '6.6':{name:'Both hands at once',strand:'Reading',n:4,unit:'tune',after:'6.4',async intro(){
