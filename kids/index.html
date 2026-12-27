@@ -247,14 +247,42 @@ let tts=null;
 const SOLF={do:'doh',re:'ray',mi:'mee',fa:'fah',la:'lah',ti:'tee'};
 const pron=t=>t.replace(/\b(do|re|mi|fa|la|ti)\b/gi,w=>{const r=SOLF[w.toLowerCase()];return w[0]===w[0].toUpperCase()?r[0].toUpperCase()+r.slice(1):r});
 let speakChain=Promise.resolve();
+/* the chosen voice and speed stay on this device, because each device has its own voices */
+const VKEY='little-ears:voice';
+const voicePref=(()=>{try{return JSON.parse(localStorage.getItem(VKEY)||'{}')||{}}catch(e){return {}}})();
+const saveVoice=()=>{try{localStorage.setItem(VKEY,JSON.stringify(voicePref))}catch(e){}};
+const PACE={slow:.78,normal:.92,quick:1.06};
+const enVoices=()=>window.speechSynthesis?speechSynthesis.getVoices().filter(v=>/^en([-_]|$)/i.test(v.lang)):[];
+const defaultVoice=vs=>vs.find(v=>/Samantha|Serena|Karen|Moira|Google UK English Female|Natural/i.test(v.name))||vs[0]||null;
+const browserVoice=()=>{const vs=enVoices();return vs.find(v=>v.voiceURI===voicePref.id)||defaultVoice(vs)};
+async function speakNow(text){const cap=(4000+text.length*120)/(PACE[voicePref.pace]||.92),rate=PACE[voicePref.pace]||.92;
+  if(tts){try{await Promise.race([tts.speak(text,{voice:['buttery','airy','glassy','rounded'].includes(voicePref.claude)?voicePref.claude:'rounded',rate:Math.max(.7,rate+.03)}).catch(()=>{}),sleep(cap)])}catch(e){}}
+  else if(window.speechSynthesis&&window.SpeechSynthesisUtterance){try{const u=new SpeechSynthesisUtterance(text),v=browserVoice();if(v){u.voice=v;u.lang=v.lang}u.rate=rate;u.pitch=1;await Promise.race([new Promise(r=>{u.onend=r;u.onerror=r;speechSynthesis.speak(u)}),sleep(cap)])}catch(e){}}}
 async function say(text){text=pron(text);
-  if(!store.fam.speak)return;const g=gen,cap=4000+text.length*120;
-  const run=async()=>{if(g!==gen)return;
-    if(tts){try{await Promise.race([tts.speak(text,{voice:'rounded',rate:.95}).catch(()=>{}),sleep(cap)])}catch(e){}}
-    else if(window.speechSynthesis&&window.SpeechSynthesisUtterance){try{const u=new SpeechSynthesisUtterance(text);const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));u.voice=vs.find(v=>/Samantha|Serena|Karen|Moira|Google UK English Female|Natural/i.test(v.name))||vs[0]||null;u.rate=.92;u.pitch=1;await Promise.race([new Promise(r=>{u.onend=r;u.onerror=r;speechSynthesis.speak(u)}),sleep(cap)])}catch(e){}}};
+  if(!store.fam.speak)return;const g=gen;
+  const run=async()=>{if(g!==gen)return;await speakNow(text)};
   const p=speakChain.then(run);speakChain=p.catch(()=>{});await p;
   if(g!==gen)throw 'abort';
 }
+/* names such as "Microsoft Sonia Online (Natural) - English (United Kingdom)" become "Sonia" with the accent beside them */
+function voiceLabel(v){let region='';try{const r=v.lang.split(/[-_]/)[1];region=r?new Intl.DisplayNames(['en'],{type:'region'}).of(r.toUpperCase()):''}catch(e){}
+  const n=v.name.replace(/\s*-\s*English.*$/i,'').replace(/\s*\(English[^)]*\)/i,'').replace(/^(Microsoft|Google)\s+/i,'').replace(/\s*Online\s*/i,' ').replace(/\(Natural\)/i,'').replace(/^English\b.*$/i,'').replace(/\b(US|UK) English\b/i,'').trim();
+  return {n:n&&!/^(Male|Female)$/i.test(n)?n:(/^Google/i.test(v.name)?'Google':'Voice')+(n?' '+n.toLowerCase():''),region}}
+function voiceChoices(){
+  if(tts)return [['buttery','Buttery'],['airy','Airy'],['glassy','Glassy'],['rounded','Rounded']].map(([id,n])=>({id,n,region:'',on:(voicePref.claude||'rounded')===id}));
+  const cur=browserVoice(),seen={};return enVoices().map(v=>({...voiceLabel(v),id:v.voiceURI,on:!!cur&&v.voiceURI===cur.voiceURI})).sort((a,b)=>a.region.localeCompare(b.region)||a.n.localeCompare(b.n)).map(x=>{const k=x.n+x.region;seen[k]=(seen[k]||0)+1;return seen[k]>1?{...x,n:x.n+' '+seen[k]}:x})}
+async function voicePage(){
+  if(!tts&&window.speechSynthesis&&!enVoices().length)await new Promise(r=>{const t=setTimeout(r,1500);speechSynthesis.addEventListener('voiceschanged',()=>{clearTimeout(t);r()},{once:true})});
+  const sample=()=>{hush();setTimeout(()=>speakNow('Hello. This is my voice. Let’s play the piano together.'),80)};
+  while(true){const vs=voiceChoices(),groups=[...new Set(vs.map(v=>v.region))];
+    main.innerHTML='<div class="scr"><h1>Choose the voice</h1>'+(vs.length?'<p class="sub">Tap a voice to hear it. Your choice is kept on this device.</p>'+groups.map(r=>(r?'<p class="small" style="margin:6px 0 0">'+esc(r)+'</p>':'')+'<div class="pickrow">'+vs.map((v,i)=>v.region===r?'<button data-v="v'+i+'" class="'+(v.on?'on':'')+'">'+esc(v.n)+'</button>':'').join('')+'</div>').join('')+
+      '<p class="small" style="margin:14px 0 0">Speed</p><div class="pickrow">'+[['slow','Slower'],['normal','Normal'],['quick','Quicker']].map(([k,t])=>'<button data-v="p'+k+'" class="'+((voicePref.pace||'normal')===k?'on':'')+'">'+t+'</button>').join('')+'</div>'+(store.fam.speak?'':'<p class="small">“Read instructions aloud” is off in Settings, so the lessons are silent.</p>')
+      :'<p class="sub">This browser has no English voices yet. On an Android tablet, open Settings, search for “Text-to-speech”, and install the English voice. Then reload this page.</p>')+
+      '<div class="row" style="justify-content:center;margin-top:10px">'+(vs.length?'<button class="again" data-v="hear">Hear it again</button>':'')+'<button class="big" data-v="end">Done</button></div></div>';
+    const a=await tap();if(a==='end'){hush();return}
+    if(a[0]==='v'){const v=vs[+a.slice(1)];if(tts)voicePref.claude=v.id;else voicePref.id=v.id;saveVoice()}
+    if(a[0]==='p'){voicePref.pace=a.slice(1);saveVoice()}
+    sample()}}
 
 /* ---------- storage ---------- */
 const LS='little-ears:v1';
@@ -2731,10 +2759,10 @@ async function chords(){
 /* ---------- views ---------- */
 function todayLine(id){const k=store.kids[id],d=k.days[today()]||{l:0,c:0};
   return (d.l?'Lesson done today':'Lesson waiting')+' · Chords <span class="rings">'+[0,1,2,3,4].map(i=>'<u class="'+(i<d.c?'f':'')+'"></u>').join('')+'</span>'}
-function showKids(){
+function showKids(){showParents.from=null;
   abortAll();view='kids';kid=null;$('#who').textContent='Little Ears';
   if(!store.fam.children.every(c=>c.name))return showSetup();
-  main.innerHTML='<div class="scr"><h1>Who’s playing?</h1><div class="kids">'+store.fam.children.map(c=>'<button class="kid" data-kid="'+c.id+'"><div class="ini">'+esc(c.name.slice(0,1).toUpperCase())+'</div><div class="nm">'+esc(c.name)+'</div><div class="st">'+todayLine(c.id)+'</div></button>').join('')+'</div><div style="flex:1"></div><button class="quiet hold" id="hold">Parents: press and hold<i></i></button></div>';
+  main.innerHTML='<div class="scr"><h1>Who’s playing?</h1><div class="kids">'+store.fam.children.map(c=>'<button class="kid" data-kid="'+c.id+'"><div class="ini">'+esc(c.name.slice(0,1).toUpperCase())+'</div><div class="nm">'+esc(c.name)+'</div><div class="st">'+todayLine(c.id)+'</div></button>').join('')+'</div><div style="flex:1"></div><div class="row" style="justify-content:center;gap:14px;align-items:center"><button class="again" data-go="voice">Choose the voice</button><button class="quiet hold" id="hold">Parents: press and hold<i></i></button></div></div>';
 }
 function showChild(){
   abortAll();view='child';$('#who').textContent=nameOf(kid)+'  ·  switch';
@@ -2796,6 +2824,7 @@ function showParents(pk){
    '<label>Scale blocks<select id="sb"><option value="six">Six scales that start on a white key</option><option value="all">All twelve major scales</option></select></label>'+
    '<label>Thumb under (usually from about age six)<select id="st"><option value="no">Not yet</option><option value="first">C, D, E, then the thumb</option><option value="full">The whole scale</option></select></label>'+
    '<label>Pedal lesson (the child’s foot must reach the pedal)<select id="sp"><option value="no">Not yet</option><option value="yes">Yes</option></select></label>'+
+   '<label>Voice<button class="again" type="button" data-go="voice">Choose the voice</button></label>'+
    '<label>Read instructions aloud<select id="ss"><option value="1">Yes</option><option value="0">No</option></select></label>'+
    '<p class="small">Keyboard: '+({connected:'connected',ready:'browser can hear keyboards, none plugged in',blocked:'this browser blocked keyboard access here',unsupported:'this browser cannot hear keyboards (Safari on iPad, for example)',none:'checking'}[midiState])+'.</p>'+
    '<div class="row"><button class="big" type="submit" style="font-size:18px;padding:12px 28px;min-height:48px">Save</button><button class="again" type="button" data-act="reset">Reset '+esc(nm)+'’s progress</button></div><p class="small" id="rs"></p></form></div></div></div>';
@@ -2804,7 +2833,7 @@ function showParents(pk){
   $('#sk').value=String(store.fam.keys);$('#sv').value=store.fam.via;$('#ss').value=store.fam.speak?'1':'0';$('#sr').value=store.fam.rw||'tadi';
   acts.reset=()=>{const r=$('#rs');if(r.dataset.c){store.kids[pk]=newKid(pk);saveRecs(pk,[]);touch('kids/'+pk);showParents(pk)}else{r.dataset.c=1;r.textContent='Press reset again to clear all of '+nm+'’s progress. This cannot be undone.'}};
   acts.nextstage=()=>{const r=$('#ns');if(allM||r.dataset.c){k.stage=stg+1;touch('kids/'+pk);showParents(pk)}else{r.dataset.c=1;r.textContent='Not every lesson is mastered yet. Press again to open Stage '+(stg+1)+' anyway.'}};
-  showParents.pk=pk;
+  showParents.pk=pk;showParents.from=pk;
 }
 async function go(where){
   try{
@@ -2817,6 +2846,7 @@ async function go(where){
     if(where==='path'){view='play';return go(await showPath()==='go'?'lesson':'child')}
     if(where==='keydrill'){view='play';await keyDrill()}
     if(where==='keytest'){view='play';await keyTest()}
+    if(where==='voice'){const back=showParents.from;view='play';$('#who').textContent='Little Ears';await voicePage();return back?showParents(back):showKids()}
     if(where==='lookup'){view='play';await lookUp();return showChild()}
     if(where==='mirror'){view='play';await mirror();return showChild()}
   }catch(e){if(e!=='abort'){console.error(e);showChild()}}
@@ -2849,6 +2879,7 @@ const boot=d=>{d=d||{};if(d.kid&&store.kids[d.kid]&&store.fam.children.every(c=>
 try{window.claude?.hot?.snapshot?.(()=>({kid}))}catch(e){}
 try{if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.claude?.hot?.data)}catch(e){showKids()}
 initMidi();syncDb();
+try{window.speechSynthesis&&speechSynthesis.getVoices()}catch(e){}
 (async()=>{try{const c=window.claude;if(c&&c.use)tts=await c.use('tts')}catch(e){tts=null}})();
 }
 </script>
