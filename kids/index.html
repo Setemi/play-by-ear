@@ -465,6 +465,7 @@ async function teachEcho(pat,k,m,doMidi,known,playTo){
   await say('Here is the song again, up to that note. Sing along with the piano.');await playTo(k);
   await fbSay('Now play it again from the start.');
 }
+const whereAll=(pat,b)=>[...new Set(pat.map(x=>x==='hC'?'C':SN(x,b)))].map(l=>WHERE[l]).join(' ');
 const listAnd=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 function rightPart(got,want,nm){const wp=pcsOf(want),r=got.filter(x=>wp.includes(x%12));return 'You played '+listAnd(got.map(nm))+'. '+(r.length?listAnd(r.map(nm))+(r.length===1?' is right. ':' are right. '):'')}
 async function teachChord(got,want,label,nm=keyName){
@@ -591,10 +592,10 @@ async function findKey(pc,word,why,others){while(true){const m=await key1();if(m
 let lastMiss=null;
 async function findExact(target,word,why){while(true){const m=await key1();if(m===target){await fbSay('That is right. You found '+word+'.',300);return}const lk=LMK[word];await teachKey(m,target,{word,same:lk&&'You played '+keyName(m)+', but not '+word+'. '+lk[1],why:(lk||why)&&((lk?lk[1]:why)+' '+offBy(m,target))})}}
 async function echoTogether(pat,known,help,doMidi=60){
-  q('Copy my song.',signs(pat,doMidi)+kb(48,84));centerKb(doMidi+4);const pcs=pat.map(x=>((doMidi+DEG[x])%12+12)%12);
+  q('Listen, sing, then play.',signs(pat,doMidi)+kb(48,84));centerKb(doMidi+4);const pcs=pat.map(x=>((doMidi+DEG[x])%12+12)%12);
   const playTo=async k=>{for(let i=0;i<=k;i++){$('#sg'+i)?.classList.add('lit');lightKey(doMidi+DEG[pat[i]],600);note(doMidi+DEG[pat[i]],0,.65);await nap(720);$('#sg'+i)?.classList.remove('lit')}};
-  await say(help?'Now copy my little song. Listen, sing it, and then play it. The keys are lit to help you.':'Here is one more song. This time there are no lights. Listen, sing it, and then play it.');
-  await playTo(pat.length-1);if(help)hint(x=>pcs.includes(x%12));
+  await say(help?'Now I will play a little song. Listen to it, and sing the key names. Then play it. '+whereAll(pat,doMidi):'Here is one more song. Listen to it, sing the key names, and then play it.');
+  await playTo(pat.length-1);
   while(true){const ok=await wait(d=>{let k=0;main.querySelectorAll('.sg').forEach(x=>x.classList.remove('done'));listener=m=>{if(m%12===pcs[k]){$('#sg'+k)?.classList.add('done');k++;if(k===pcs.length){listener=null;d(true)}}else{lastMiss={k,m};listener=null;d(false)}}});
     if(ok){await fbSay('That is right. That song was '+pat.map(x=>SN(x,doMidi)).join(', ')+'.',300);break}
     await teachEcho(pat,lastMiss.k,lastMiss.m,doMidi,known,playTo)}
@@ -691,8 +692,8 @@ const L={
    },
    done(r){const st=lst('1.1'),g=st.gap;const pass=r>=9&&g<=3;if(r>=8&&g>3)st.gap=g===12?7:g===7?5:3;return pass}},
  '1.2':{name:'Sing E and G',strand:'Ear',open:()=>lettersKnown().length===7,async intro(){
-   q('Sing G and E.',signs(['G','E'])+kb(48,84));centerKb(64);await show('Sing G and E.',0,'You can find the keys G and E. Today you will learn how they sound, and you will sing them.');
-   $('#sg0').classList.add('lit');hint(m=>m%12===7);lightKey(67,900);note(67,0,1);await show('This is G.',600,'This is G. It is the key I have lit. Listen to it.');
+   q('Sing G and E.',signs(['G','E'])+kb(48,84));centerKb(64);await show('Sing G and E.',0,'You can find the keys G and E. Today you will learn how they sound. When you can sing a note, you can remember it.');
+   $('#sg0').classList.add('lit');hint(m=>m%12===7);lightKey(67,900);note(67,0,1);await show('This is G.',600,'This is G. It sits between the first two of the three black keys. Listen to it.');
    note(67,0,.9);await nap(1000);note(67,0,.9);await show('Now sing G with the piano.',2000,'Now sing G with the piano.');
    $('#sg0').classList.remove('lit');$('#sg1').classList.add('lit');hint(m=>m%12===4);lightKey(64,900);note(64,0,1);await show('This is E.',600,'This is E. E is lower than G, so it is to the left of G.');
    note(64,0,.9);await nap(1000);note(64,0,.9);await show('Now sing E with the piano.',2000,'Now sing E with the piano.');$('#sg1').classList.remove('lit');hint(()=>false);
@@ -700,7 +701,7 @@ const L={
    await show('Listen: G, E, G.',0,'Now listen to a little song made of them. It goes G, E, G.');await pl();
    await show('Sing with the piano.',0,'Now sing the names with the piano. It goes G, E, G.');await pl();
    await nap(400);await show('Sing it. Then play it.',600,'When you hear a song like that, first sing it back with the key names. Then find the keys and play it.');
-   await show('Now you try.',300,'Now it is your turn. I have lit up G and E to help you this time.');await L['1.2'].q('p');
+   await show('Now you try.',300,'Now it is your turn. Listen, sing the names, and play the song. Remember where G and E are.');await L['1.2'].q('p');
    },
    async q(practice){
    const pat=pick(PATS),pcs=pat.map(s=>SOL[s]%12);
@@ -711,13 +712,13 @@ const L={
    const arm=()=>{let k=0;main.querySelectorAll('.sg').forEach(s=>s.classList.remove('done'));listener=m=>{if(m%12===pcs[k]){$('#sg'+k)?.classList.add('done');k++;if(k===pcs.length){listener=null;done(true)}}else{lastMiss={k,m};listener=null;done(false)}}};
    const playTo=async k=>{for(let i=0;i<=k;i++){$('#sg'+i)?.classList.add('lit');note(SOL[pat[i]],0,.65);await nap(720);$('#sg'+i)?.classList.remove('lit')}};
    await say(vary(['Listen carefully to this little song.','Here is another little song for you to listen to.','Now listen carefully to this song.']));await play();setPr('Sing it. Then play it.');await say('Now sing it back with the key names. Then play it on the piano.');
-   main.querySelector('.fb').insertAdjacentHTML('afterend',againBtn);if(practice==='p')hint(m=>m%12===7||m%12===4);
+   main.querySelector('.fb').insertAdjacentHTML('afterend',againBtn);
    while(true){
      const ok=await wait(d=>{done=d;arm()});
      if(ok){await fbSay('That is right. That song was '+tuneName(pat)+'.',300);return first}
      if(first)miss('1.2',pat.join('–'));first=false;tries++;
-     await teachEcho(pat,lastMiss.k,lastMiss.m,60,['G','E'],playTo);hint(m=>m%12===7||m%12===4);
-     if(tries>=3){await fbSay("G and E are the two lit keys. Let's try a new one.",400);return false}
+     await teachEcho(pat,lastMiss.k,lastMiss.m,60,['G','E'],playTo);
+     if(tries>=3){await fbSay("That song uses G and E. G is between the first two of the three black keys, and E is just to the right of the two black keys. Let's try a new one.",400);return false}
      setFb('');
    }},
    async together(){
@@ -730,10 +731,10 @@ const L={
      await show('Find G, with no light.',0,'Now find G again. This time there is no light to help you. G is higher than E, to the right.');await findKey(7,'G',null,{pc:4,word:'E'});
      await show('Find E, with no light.',0,'Now find E. There is no light to help you this time. E is lower than G, to the left.');await findKey(4,'E',null,{pc:7,word:'G'});
      for(const [pat,help] of [[['G','E'],true],[['G','E','G'],false]]){
-       q('Copy my song.',signs(pat)+kb(48,84));centerKb(64);const pcs=pat.map(x=>SOL[x]%12);
+       q('Listen, sing, then play.',signs(pat)+kb(48,84));centerKb(64);const pcs=pat.map(x=>SOL[x]%12);
        const playTo=async k=>{for(let i=0;i<=k;i++){$('#sg'+i)?.classList.add('lit');note(SOL[pat[i]],0,.65);await nap(720);$('#sg'+i)?.classList.remove('lit')}};
-       await say(help?'Now copy my little song. Listen, sing it, and then play it. The keys are lit to help you.':'Here is one more song. This time there are no lights. Listen, sing it, and then play it.');
-       await playTo(pat.length-1);if(help)hint(x=>x%12===7||x%12===4);
+       await say(help?'Now I will play a little song. Listen to it, and sing the key names. Then play it. '+whereAll(pat):'Here is one more song. Listen to it, sing the key names, and then play it.');
+       await playTo(pat.length-1);
        while(true){let done;const ok=await wait(d=>{done=d;let k=0;main.querySelectorAll('.sg').forEach(x=>x.classList.remove('done'));listener=m=>{if(m%12===pcs[k]){$('#sg'+k)?.classList.add('done');k++;if(k===pcs.length){listener=null;d(true)}}else{lastMiss={k,m};listener=null;d(false)}}});
          if(ok){await fbSay('That is right. That song was '+tuneName(pat)+'.',300);break}
          await teachEcho(pat,lastMiss.k,lastMiss.m,60,['G','E'],playTo)}
@@ -834,7 +835,7 @@ Object.assign(L,{
    const pl=async()=>{for(const [i,m] of pat){$('#sg'+i).classList.add('lit');lightKey(m,600);note(m,0,.65);await nap(720);$('#sg'+i).classList.remove('lit')}};
    await show('Listen: G, A, G, E.',0,'Now listen to a little song with all three. It goes G, A, G, E.');await pl();
    await show('Sing with the piano.',0,'Now sing the names with the piano. It goes G, A, G, E.');await pl();
-   await show('Now you try.',300,'Now it is your turn. I have lit up E, G and A to help you this time.');await L['2.1'].q('p');
+   await show('Now you try.',300,'Now it is your turn. Listen, sing the names, and play the song. Remember that A is the very next white key after G.');await L['2.1'].q('p');
    },
    async q(practice){
    const pat=pick(PATS2),pcs=pat.map(s=>SOL[s]%12),help=m=>[4,7,9].includes(m%12);
@@ -845,13 +846,13 @@ Object.assign(L,{
    const playTo=async k=>{for(let i=0;i<=k;i++){$('#sg'+i)?.classList.add('lit');note(SOL[pat[i]],0,.65);await nap(720);$('#sg'+i)?.classList.remove('lit')}};
    acts.again=async()=>{listener=null;await play();arm()};
    await say(vary(['Listen carefully to this little song.','Here is another little song for you to listen to.','Now listen carefully to this song.']));await play();setPr('Sing it. Then play it.');await say('Now sing it back with the key names. Then play it on the piano.');
-   main.querySelector('.fb').insertAdjacentHTML('afterend',againBtn);if(practice==='p')hint(help);
+   main.querySelector('.fb').insertAdjacentHTML('afterend',againBtn);
    while(true){
      const ok=await wait(d=>{done=d;arm()});
      if(ok){await fbSay('That is right. That song was '+tuneName(pat)+'.',300);return first}
      if(first)miss('2.1',pat.join('–'));first=false;tries++;
-     await teachEcho(pat,lastMiss.k,lastMiss.m,60,['G','E','A'],playTo);hint(help);
-     if(tries>=3){await fbSay("E, G and A are the three lit keys. Let's try a new one.",400);return false}
+     await teachEcho(pat,lastMiss.k,lastMiss.m,60,['G','E','A'],playTo);
+     if(tries>=3){await fbSay("G is between the first two of the three black keys, E is just to the right of the two black keys, and A is the very next white key after G. Let's try a new one.",400);return false}
      setFb('');
    }},
    async together(){
@@ -1116,7 +1117,7 @@ Object.assign(L,{
    await say(vary(['Here is the home note, and then a little tune for you to listen to.','Listen to the home note, and then the tune.']));await homeIn(0);await tune();
    await singPause('Sing it. Then play it.','Now sing the tune back with the key names. Then play it on the piano. The home note, C, is lit.');
    main.querySelector('.fb').insertAdjacentHTML('afterend',againBtn);acts.again=async()=>{await homeIn(0);await tune()};
-   hint(m=>m===60||(practice==='p'&&[0,2,4,7,9].includes(m%12)));
+   hint(m=>m===60);
    return echoQ('3.2',pat,['C','D','E','G','A'],{after:async()=>setPic(signs(pat)),reveal:()=>setPic(signs(pat)),clue:earClue(pat,60,tune),keep:m=>m===60});
    },
    done(r){lvlUp('3.2',r);return r>=9},
@@ -2404,7 +2405,7 @@ const SIT=['Sit up tall, and rest your feet on the floor or on a box.','Keep you
 Object.assign(L,{
  '1.5':{name:'Finger numbers',strand:'Keys',open:()=>seenIntro('1.3'),async intro(){
    q('Sit like a pianist.',figure(sitPic('seat')));
-   await say('First, let’s sit well. Sit on the front half of your seat.');await nap(700);
+   await say('Today you will learn the number of each finger. First, let’s sit well. Sit on the front half of your seat.');await nap(700);
    setPic(sitPic('feet'));await say('Rest your feet on the floor or on a box.');await nap(700);
    setPic(sitPic('arms'));await say('Your arms should be level with the keys, not reaching up and not reaching down.');await nap(900);setPic(curvePic(true,true));
    await show('Make a round hand.',800,'Now make a round hand. Pretend that you are holding a small ball. Keep that round shape, and rest your hand on the keys, palm down.');
@@ -2433,7 +2434,8 @@ Object.assign(L,{
    if(!ok){miss('1.5','finger '+f);v=+await secondTry(null,'That is not quite right. The thumb is number one. Count along from the thumb, and try again.')}
    markAns(f,v===f?'right':'show');setPic(hand(h,f,true));await fbSay(v===f?'That is right. The '+FNAME[f]+' is finger '+NUMW[f]+'.':'The '+FNAME[f]+' is finger '+NUMW[f]+'.',400);return ok}},
  '2.7':{name:'Five fingers, five keys',strand:'Keys',after:'1.5',open:openKeys,async intro(){
-   q('A home for each hand.',figure(placePic('right',0))+kb(48,72));centerKb(60);
+   q('Five fingers rest on five keys.',figure(placePic('right',0))+kb(48,72));centerKb(60);nameKeys(false,m=>!BLACK.has(m%12));
+   await say('Today you will learn which finger plays each key, from C to G.');
    await show('Right hand: thumb on middle C.',0,'Each finger can have its own key. Middle C is the C nearest the middle of the piano. Put your right thumb on middle C, and rest one finger on each white key beside it. Your hand stays still.');
    for(let f=1;f<=5;f++){const m=keyOf('right',f);setPic(placePic('right',f));hint(x=>x===m);note(m,0,.6);await show('Finger '+f+' plays '+letterOf(m%12)+'.',250,'Finger '+NUMW[f]+' plays '+letterOf(m%12)+'.')}
    setPic(placePic('left',0));await show('Left hand: little finger on C.',0,'Now your left hand. Put your left little finger on the next C to the left, and rest one finger on each white key beside it.');
@@ -2441,10 +2443,13 @@ Object.assign(L,{
    hint(()=>false);await show('Now you try.',300,'Now it is your turn.');await L['2.7'].q(true,0);
    },
    async together(){
-   for(const h of ['right','left']){q((h==='right'?'Right':'Left')+' hand: 1, 2, 3, 4, 5.',figure(placePic(h,0))+kb(48,72));centerKb(h==='right'?64:52);
-     const seq=h==='right'?[1,2,3,4,5]:[5,4,3,2,1];await say(h==='right'?'Now we play together. Put your right hand in its place, with your thumb on middle C. Play each finger as I light its key.':'Now your left hand. Put your little finger on the lit C. Play each finger as I light its key.');
-     for(const f of seq){const m=keyOf(h,f);setPic(placePic(h,f));hint(x=>x===m);setPr('Finger '+f+'.');await findQuiet(m)}
-     hint(()=>false);setPic(placePic(h,0));await fbSay('Well done. Your '+h+' hand played five keys with five fingers.',300);setFb('')}},
+   for(const h of ['right','left']){const R=h==='right',seq=R?[1,2,3,4,5]:[5,4,3,2,1],name=f=>letterOf(keyOf(h,f)%12);
+     q((R?'Right':'Left')+' hand on C, D, E, F and G.',figure(placePic(h,0))+kb(48,72));centerKb(R?64:52);nameKeys(false,m=>!BLACK.has(m%12));
+     hint(x=>x===(R?60:48));await say(R?'Now we play together. Put your right thumb on middle C. I have lit it for you. Rest your other fingers on D, E, F and G.':'Now your left hand. Put your left little finger on the C that I have lit. Rest your other fingers on D, E, F and G.');
+     for(const f of seq){const m=keyOf(h,f);setPic(placePic(h,f));setPr('Finger '+f+' plays '+name(f)+'.');await say((f===seq[0]?'In your '+h+' hand, finger ':'Finger ')+NUMW[f]+' plays '+name(f)+'. Play '+name(f)+'.');await findQuiet(m);hint(()=>false)}
+     setPic('');nameKeys(false,()=>false);setPr('Now the letters are covered.');await say('Now I have covered the letters. Keep your hand in the same place.');
+     for(const f of shuffle(seq).slice(0,3)){const m=keyOf(h,f);setPr('Play '+name(f)+'.');await say('Play '+name(f)+' with finger '+NUMW[f]+'.');await findQuiet(m);hint(()=>false)}
+     setPic(placePic(h,0));await fbSay('Well done. Your '+h+' hand knows its five keys.',300);setFb('')}},
    async q(rev,i){
    const h=pick(['right','left']),f=rnd(1,5),m=keyOf(h,f),l=letterOf(m%12),place=h==='right'?'Your right thumb is on middle C.':'Your left little finger is on the next C to the left.';
    if(i%3===2){q('Which finger plays '+l+'?','<div class="pic" id="pic">'+hand(h,0,true)+'</div>'+kb(48,72),numBtns);centerKb(m);hint(x=>x===m);await say('Think of your '+h+' hand. '+place+' Which finger plays '+l+'?');
@@ -2518,7 +2523,7 @@ const LJOBS={2:[[5,4,3,2,1],[5,3,1],[1,2,3,4,5]],3:[[5,3,1,3,5],[5,4,5,3,5],[1,3
 /* the child plays the hello song with the right hand while the left hand holds low C */
 async function songOver(pat){
   const low=48;q('Two hands: hold and play.',signs(pat)+kb(48,84));centerKb(58);hint(x=>x===low);
-  await say('Now your left hand has a job. Put your left little finger on the lit key, and keep it down. Your right hand will play our song on top.');
+  await say('Now each hand learns to do its own job. Put your left little finger on the C that I have lit, and keep it down. Your right hand will play our song on top. It goes '+tuneName(pat)+'.');
   for(let n=0;n<2;n++){main.querySelectorAll('.sg').forEach(x=>x.classList.remove('done'));hint(x=>x===low);if(!held.has(low))await key1Of(low);let early=false;
     for(let k=0;k<pat.length;k++){const want=SOL[pat[k]];hint(()=>false);await wait(d=>{listener=m=>{if(m===low)return;if(m%12===want%12){listener=null;d()}else hint(x=>x===want)}});if(!held.has(low))early=true;$('#sg'+k)?.classList.add('done')}
     hint(()=>false);if(!early){await fbSay('That is right. Your left hand held the low note, and your right hand played the song.',300);return}
@@ -2528,15 +2533,15 @@ async function leftJob(){
   const st=STG(),low=48;
   q('Your left hand.','<div class="pic" id="pic">'+hand('left',5,true)+'</div>'+kb(36,72));centerKb(50);
   setFb('');
-  if(st<2||!seenIntro('2.7')){hint(x=>x===low);setPr('Play it on each click.');await say('Put your left little finger on the lit key. Play it four times, once on each click. Listen for four clicks first.');const t=[];listener=m=>{if(m===low)t.push(performance.now())};
+  if(st<2||!seenIntro('2.7')){hint(x=>x===low);setPr('Play it on each click.');await say('Now your left hand will learn to play in time. Put your left little finger on the C that I have lit. Play it four times, once on each click. Listen for four clicks first.');const t=[];listener=m=>{if(m===low)t.push(performance.now())};
     try{for(let i=0;i<8;i++){click(0,i%4===0);if(i===3)t.length=0;await nap(BEAT)}}finally{listener=null}hint(()=>false);
     await fbSay(t.length===4?'That is right. You played the low note four times.':'Listen to four steady low notes, one on each click.',200);if(t.length!==4)for(let i=0;i<4;i++){note(low,0,.4);await nap(BEAT)}return}
-  const set=LJOBS[[2,2,2,2,3,4,5,6][st]||6],n=Object.values(K().days).filter(x=>x.l).length,pat=set[n%set.length],ms=pat.map(f=>keyOf('left',f)),words=pat.map(f=>NUMW[f]);
-  for(let r=0;r<2;r++){setPr('Left hand: '+pat.join(' '));setPic(hand('left',pat[0],true));
-    await say(r?'Now play it once more with no lights. The fingers are '+listAnd(words)+'.':'Now a little drill for your left hand. The fingers are '+listAnd(words)+'. Follow the lit keys.');
-    for(let k=0;k<ms.length;k++){setPic(hand('left',pat[k],true));hint(r?()=>false:x=>x===ms[k]);while(true){const m=await key1();if(m===ms[k])break;const g=fingerOf('left',m);await fbSay('You played '+keyName(m)+(g?', which is finger '+NUMW[g]:'')+'. We want finger '+NUMW[pat[k]]+'.');setFb('');hint(x=>x===ms[k])}}
+  const set=LJOBS[[2,2,2,2,3,4,5,6][st]||6],n=Object.values(K().days).filter(x=>x.l).length,pat=set[n%set.length],ms=pat.map(f=>keyOf('left',f)),words=pat.map(f=>NUMW[f]),L5=f=>letterOf(keyOf('left',f)%12),plan=pat.map(f=>'finger '+NUMW[f]+' on '+L5(f));
+  for(let r=0;r<2;r++){setPr('Left hand: '+pat.map(f=>f+' '+L5(f)).join(', '));setPic(hand('left',pat[0],true));
+    await say(r?'Now play it once more. The keys are '+listAnd(pat.map(L5))+'.':'This makes your left hand strong. Put your left little finger on the first C to the left of middle C. Then play '+listAnd(plan)+'.');
+    for(let k=0;k<ms.length;k++){setPic(hand('left',pat[k],true));hint(()=>false);while(true){const m=await key1();if(m===ms[k])break;const g=fingerOf('left',m);await fbSay('You played '+keyName(m)+(g?', which is finger '+NUMW[g]:'')+'. We want finger '+NUMW[pat[k]]+'.');setFb('');hint(x=>x===ms[k])}}
     hint(()=>false)}
-  await fbSay('Well done. Your left hand is getting stronger.',300)}
+  await fbSay('Well done. Each finger found its own key.',300)}
 
 /* ---------- one reason for each lesson, said on its card ---------- */
 const WHY={'1.1':'This lesson helps your ears tell notes apart.','1.2':'You know where G and E are. Now you will learn how they sound.','1.3':'The two black keys always show you where C is.','1.4':'Lines and spaces are how music is written down.','1.5':'Finger numbers help your hands know which finger to use.',
@@ -2639,10 +2644,10 @@ async function songTime(){
   if(sg.sol&&stg>=(sg.solStage||9)){const nS=6;q('Sing it with the key names.',signs(sg.sol.slice(0,nS)));await say('In this song, the home note is C. '+'You know the notes at the start of this tune.'+' Sing them with the key names.');
     await playSong({...sg,mel:sg.mel.slice(0,nS)},i=>{main.querySelectorAll('.sg').forEach(x=>x.classList.remove('lit'));$('#sg'+i)?.classList.add('lit')});main.querySelectorAll('.sg').forEach(x=>x.classList.remove('lit'))}
   if(sg.mel&&sg.play!==0){const part=sg.mel.map(x=>x[0]).filter(Boolean).slice(0,sg.play||6),n=part.length,lo=Math.min(...part)-5,hi=Math.max(...part)+5;
-    q('Play it with the lit keys.',kb(Math.max(36,lo-lo%12),Math.min(96,hi+(11-hi%12))));centerKb(part[0]);
-    await say('Now you play the start of it. Follow the lit keys.');
+    q('Now you play the start of it.',kb(Math.max(36,lo-lo%12),Math.min(96,hi+(11-hi%12))));centerKb(part[0]);
+    await say('Now you play the start of it. I will show you the name of each key, and where it is.');
     main.querySelectorAll('.kb [data-m]').forEach(k=>k.classList.toggle('dimk',part.includes(+k.dataset.m)));
-    for(let i=0;i<n;i++){const m=part[i];hint(x=>x===m);await wait(d=>{listener=x=>{if(x===m){listener=null;d()}}})}
+    for(let i=0;i<n;i++){const m=part[i];hint(x=>x===m);setPr('Play '+short(keyName(m))+'.');await wait(d=>{listener=x=>{if(x===m){listener=null;d()}}})}
     hint(()=>false);await fbSay('That was lovely. You played the start of '+sg.title+'.',300);
     setPr('Now listen at full speed.');await say('Now listen to it at full speed.');await playSong(sg);}
   return true;
@@ -2731,10 +2736,12 @@ async function lesson(){
   const wasE=did(ear);await partCard(4,L[ear].name,qLine(ear),ear);const rE=await round(ear);await checkDone(ear,wasE,rE);
   const nDays=Object.values(K().days).filter(x=>x.l).length,duoOk=did('4.5'),songDay=nDays%(duoOk?3:2)===0;
   if(duoOk&&nDays%3===2){await partCard(5,'Play a duet','You will play a tune, and I will play the chords.');await duet()}else if(songDay&&SONGS.some(songOk)){await partCard(5,'Song time','You will hear a little piece of a song you know.');await songTime()}else{
-  await partCard(5,'Play something','Play anything you like on the black keys.');
-  q('Play anything you like on the black keys.','<div class="bar"><i id="pb"></i></div>'+kb(48,84,'dimw'),'<button class="again" data-v="end">Finish</button>');centerKb(66);say('For the last minute, play anything you like, using only the black keys. Everything you play will sound lovely.').catch(()=>{});
+  const own=lettersKnown().length===7?'C, D, E, F and G':'C, D and E';
+  await partCard(5,'Your own tune','You will make up a tune with the keys you know.');
+  q('Make your own tune.','<div class="bar"><i id="pb"></i></div>'+kb(48,84),'<button class="again" data-v="end">Finish</button>');centerKb(66);let t0=null,t1=null;const tuneKey=m=>{const pc=m%12;return !BLACK.has(pc)?keyName(m):!seenIntro('2.9')?'a black key':BK[pc].slice(0,did('4.6')?2:1).map(short).join(' or ')};listener=m=>{if(t0===null)t0=m;t1=m;setPr(tuneKey(m).replace(/^a (.*)/,'This is a $1.'))};say('Now make up your own tune. Use the keys that you know, such as '+own+'. Start on C, the home note, and finish on C too, so that your tune feels finished. The screen will show the name of each key that you play.').catch(()=>{});
   setTimeout(()=>{const b=$('#pb');if(b){b.style.transitionDuration='60s';b.style.width='100%'}},50);
-  startRec('Free play');try{await Promise.race([tap(),nap(60000)])}finally{stopRec()}}}
+  startRec('My own tune');try{await Promise.race([tap(),nap(60000)])}finally{listener=null;stopRec()}
+  if(t0!==null)await fbSay(t0%12===0&&t1%12===0?'Your tune started on C and finished on C, so it sounds finished.':t1%12===0?'Your tune finished on C, so it sounds finished.':'That was your own tune. Next time, try to finish on C.',400)}}
   const dr=dayRec();dr.l=1;dr.m+=Math.max(1,Math.round((Date.now()-t0)/60000));
   const ks=Object.keys(K().days).sort();while(ks.length>150)delete K().days[ks.shift()];
   touch('kids/'+kid);
