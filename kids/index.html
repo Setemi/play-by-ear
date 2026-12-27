@@ -630,6 +630,19 @@ function longPage(o={}){const n=o.whole?7:o.n||2,pre=o.whole?2:0,ws=n*7+pre+(o.a
   for(let g=0;g<n;g++){const a=x0+g*7*W,c=g%2?BLU:YEL;if(o.bars&&g<(o.show||n))b+='<rect x="'+(a+2)+'" y="12" width="'+(7*W-4)+'" height="38" rx="7" fill="'+c+'"/><text x="'+(a+3.5*W)+'" y="39" text-anchor="middle" style="font:700 22px Andika,sans-serif;fill:'+(g%2?'#fff':'#17181c')+'">'+(o.whole?g+1:g?'the same 12 names again':'12 names')+'</text>';
     if(o.arcs)b+='<path d="M'+(a+W/2)+' 54Q'+(a+4*W)+' 22 '+(a+7.5*W)+' 54" fill="none" stroke="'+(g%2?BLU:'#c79a00')+'" stroke-width="4"/><text x="'+(a+4*W)+'" y="26" text-anchor="middle" style="font:700 22px Andika,sans-serif;fill:var(--ink)">one octave</text>'}
   return '<svg viewBox="0 0 1020 '+(top+H+8)+'" style="width:100%;height:auto" role="img" aria-label="a longer part of the piano">'+h+b+'</svg>'}
+/* the printed scale page. upto: how many notes to show; steps: whole and half; hands: finger numbers; hot: one step to colour */
+function scalePage(S,o={}){const M=S.ms,lo=BLACK.has(M[0]%12)?M[0]-1:M[0],hi=BLACK.has(M[7]%12)?M[7]+1:M[7],W=[];for(let m=lo;m<=hi;m++)if(!BLACK.has(m%12))W.push(m);
+  const X0=92,w=880/W.length,Y=138,H=196,bw=w*.6,up=o.upto||8,YC='#9a7000',BC='#1c6dbd',cx=m=>BLACK.has(m%12)?X0+(W.indexOf(m-1)+1)*w:X0+(W.indexOf(m)+.5)*w,blk=i=>i<3||i===7?0:1;
+  const T=(x,y,t,sz,c,a='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'" style="font:700 '+sz+'px Andika,sans-serif;fill:'+c+'">'+t+'</text>';let h='';
+  const at=m=>M.indexOf(m),tint=m=>{const i=at(m);return i>=0&&i<up?(blk(i)?'#dcecfa':'#fff3c4'):'#fff'};
+  W.forEach((m,i)=>{h+='<rect x="'+(X0+i*w)+'" y="'+Y+'" width="'+w+'" height="'+H+'" rx="6" fill="'+tint(m)+'" stroke="#17181c" stroke-width="2"/>'});
+  for(let m=lo;m<=hi;m++)if(BLACK.has(m%12))h+='<rect x="'+(cx(m)-bw/2)+'" y="'+Y+'" width="'+bw+'" height="'+H*.62+'" rx="5" fill="#17181c"/>';
+  M.forEach((m,i)=>{if(i>=up)return;const b=BLACK.has(m%12),y=b?Y+H*.62-34:Y+H-38,n=short(S.notes[i]);h+='<circle cx="'+cx(m)+'" cy="'+y+'" r="'+Math.min(28,w*.3)+'" fill="'+(blk(i)?BC:'#f9c825')+'" stroke="#fff" stroke-width="3"/>'+T(cx(m),y+9,n,n.length>1?22:27,blk(i)?'#fff':'#17181c')});
+  const br=(a,b,t,c)=>'<path d="M'+(cx(M[a])-w*.42)+' 46V34H'+(cx(M[b])+w*.42)+'V46" fill="none" stroke="'+c+'" stroke-width="4"/>'+T((cx(M[a])+cx(M[b]))/2,24,t,23,c);
+  if(up>=3)h+=br(0,2,'block of 3',YC);if(up>=7)h+=br(3,6,'block of 4',BC);
+  if(o.steps)for(let i=0;i<up-1;i++){const a=cx(M[i])+4,b=cx(M[i+1])-4,half=M[i+1]-M[i]===1,on=o.hot===i,c=on?'#2a35c9':'var(--ink)',mid=(a+b)/2;h+=half?'<path d="M'+a+' 88L'+mid+' 74L'+b+' 88" fill="none" stroke="'+c+'" stroke-width="'+(on?5:3)+'"/>':'<path d="M'+a+' 88Q'+mid+' 66 '+b+' 88" fill="none" stroke="'+c+'" stroke-width="'+(on?5:2)+'"/>';h+=T(mid,68,half?'half':'whole',17,c)}
+  if(o.hands){h+='<rect x="'+(cx(M[3])-26)+'" y="98" width="'+(cx(M[7])-cx(M[3])+52)+'" height="32" rx="16" fill="var(--soft)" stroke="var(--line)"/><rect x="'+(cx(M[0])-26)+'" y="'+(Y+H+8)+'" width="'+(cx(M[2])-cx(M[0])+52)+'" height="32" rx="16" fill="var(--soft)" stroke="var(--line)"/>'+T(4,120,'Right',18,'var(--ink)','start')+T(4,Y+H+30,'Left',18,'var(--ink)','start');[1,2,3,4,5].forEach((f,j)=>{h+=T(cx(M[3+j]),122,f,22,'var(--ink)')});[3,2,1].forEach((f,j)=>{h+=T(cx(M[j]),Y+H+32,f,22,'var(--ink)')})}
+  return '<svg viewBox="0 0 980 '+(Y+H+(o.hands?48:8))+'" style="width:min(100%,'+(o.w||900)+'px);height:auto" role="img" aria-label="'+S.name+' scale">'+h+'</svg>'}
 /* the same page, taught one key at a time: where the key is, then its name, then its sound */
 const PLACE={C:'just to the left of the two black keys',D:'between the two black keys',E:'just to the right of the two black keys',F:'just to the left of the three black keys',G:'between the first two of the three black keys',A:'between the last two of the three black keys',B:'just to the right of the three black keys'};
 const andName=l=>(/[AEF]/.test(l)?'an ':'a ')+l;
@@ -1363,7 +1376,7 @@ Object.assign(L,{
 
  '4.2':{name:'Play what you hear',strand:'Ear',async intro(){
    q('Hear it, then play it.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>'+kb(48,84));centerKb(64);hint(m=>m===60);
-   await show('Hear it, then play it.',0,'I will play the home note, and then a tune of four notes. It always starts on C. Listen, sing it with the names, then play it.');
+   await show('Hear it, then play it.',0,'Now you know how all seven white keys sound. Today you will find a tune of four notes by listening. It always starts on C, the home note. Listen, sing it with the key names, and then play it.');
    await homeIn(0);for(const s of ['C','D','E','F']){note(SOL[s],0,.6);await nap(700)}
    setPic(signs(['C','D','E','F']));await show('C, D, E, F.',300,'That tune was C, D, E, F. Here it is again on the keys.');
    for(const [i,s] of [[0,'C'],[1,'D'],[2,'E'],[3,'F']]){$('#sg'+i).classList.add('lit');lightKey(SOL[s],600);note(SOL[s],0,.6);await nap(720);$('#sg'+i).classList.remove('lit')}
@@ -1412,23 +1425,23 @@ Object.assign(L,{
  '4.4':{name:'High C, low C and more landmarks',strand:'Reading',async intro(){
    const lv=lst('4.4').lvl||1;
    if(lv===1){
-   q('Two more landmarks.',box(mstaff([{x:300,ps:[12],a:1}],'treble'))+kb(36,84));centerKb(72);
-   await show('High C.',0,'Here are the last two landmarks. High C sits high above the treble staff. It has two short lines: one under it, and one through its middle.');
-   for(const m of [60,72,84]){hint(x=>x===m);lightKey(m,600);note(m,0,.6);await nap(700)}
+   q('Two more landmarks.',box(mstaff([{x:300,ps:[12],a:1,t:'high C'}],'treble'))+kb(36,84));centerKb(72);
+   await show('High C.',0,'Today you will learn two more landmarks. This is high C. It sits high above the treble staff. It has two short lines: one under it, and one through its middle.');
+   for(const m of [60,72,84]){showKeys(m);lightKey(m,600);note(m,0,.6);await nap(700)}
    await show('Two Cs higher than middle C.',500,'On the piano, high C is two Cs to the right of middle C.');
-   setPic(mstaff([{x:300,ps:[-4],a:1}],'bass'));centerKb(48);
-   await show('Low C.',0,'Low C sits low below the bass staff. It also has two short lines: one above it, and one through its middle. On the piano, it is two Cs to the left of middle C.');
-   for(const m of [60,48,36]){hint(x=>x===m);lightKey(m,600);note(m,0,.7);await nap(750)}
-   hint(m=>m===36||m===53||m===60||m===67||m===84);
-   await show('Five landmarks.',600,'Now you know five landmarks: low C, bass F, middle C, treble G and high C. Many notes are a step or a skip from one of them.');hint(()=>false);
+   setPic(mstaff([{x:300,ps:[-4],a:1,t:'low C'}],'bass'));centerKb(48);
+   await show('Low C.',0,'This is low C. It sits low below the bass staff. It also has two short lines: one above it, and one through its middle. On the piano, it is two Cs to the left of middle C.');
+   for(const m of [60,48,36]){showKeys(m);lightKey(m,600);note(m,0,.7);await nap(750)}
+   showKeys(36,53,60,67,84);
+   await show('Five landmarks.',600,'Now you know five landmarks: low C, bass F, middle C, treble G and high C. Many notes are a step or a skip from one of them.');noKeys();
    }else if(lv===2){q('All five landmarks.',box(mstaff([{x:300,ps:[2],a:1}],'treble'))+kb(36,84));centerKb(60);
      await show('All five landmarks.',0,'Now the notes can come from near any of the five landmarks. Find the nearest landmark first.');
    }else{
-   q('Two more landmarks.',box(mstaff([{x:300,ps:[5],a:1}],'treble'))+kb(36,84));centerKb(72);
+   q('Two more landmarks.',box(mstaff([{x:300,ps:[5],a:1,t:'treble C'}],'treble'))+kb(36,84));centerKb(72);
    await show('Treble C.',0,'Some notes are a long way from every landmark. Two more landmarks help. Treble C sits in the third space of the treble staff. It is the first C to the right of middle C.');
-   hint(x=>x===72);lightKey(72,900);note(72,0,1);await nap(1100);
-   setPic(mstaff([{x:300,ps:[3],a:1}],'bass'));centerKb(48);
-   await show('Bass C.',0,'Bass C sits in the second space of the bass staff. It is the first C to the left of middle C.');hint(x=>x===48);lightKey(48,900);note(48,0,1);await nap(1100);hint(()=>false);
+   showKeys(72);lightKey(72,900);note(72,0,1);await nap(1100);
+   setPic(mstaff([{x:300,ps:[3],a:1,t:'bass C'}],'bass'));centerKb(48);
+   await show('Bass C.',0,'Bass C sits in the second space of the bass staff. It is the first C to the left of middle C.');showKeys(48);lightKey(48,900);note(48,0,1);await nap(1100);noKeys();
    await show('Seven landmarks.',500,'Now almost every note is a step or a skip from a landmark. For the few that are not, count the steps.');
    }
    await show('Now you try.',300,'Now it is your turn. Find the nearest landmark, then play the note.');await L['4.4'].q();
@@ -2197,40 +2210,42 @@ async function playScale(S,pel,two=false){
   hint(()=>false);pellets(M);return slips}
 Object.assign(L,{
  '4.8':{name:'Scale blocks',strand:'Keys',after:'4.6',async intro(){
-   const n=lst('4.8').lvl||1,S=SCALES[n-1],M=S.ms;q(n===1?'A scale is two blocks.':'A new scale: '+S.name+'.',kb(36,84));centerKb(M[4]);
+   const n=lst('4.8').lvl||1,S=SCALES[n-1],M=S.ms,run=async(a,b,o={})=>{for(let i=a;i<b;i++){setPic(scalePage(S,{upto:i+1,...o}));note(M[i],0,.6);await nap(700)}};
    if(n===1){
-     await say('You know the scale from C to the next C. It is called the C major scale. Now you will learn a trick to remember it, and it works for every major scale. A major scale is made of two blocks.');
-     hint(x=>x===64||x===65);await show('Every key counts.',500,'You know steps and skips. They count white keys only, for reading notes. For scales, we count every key, black or white. The very next key, black or white, is a half step.');
-     hint(x=>x===60||x===62);await say('Two half steps make a whole step.');hint(()=>false);
-     pellets(M,0,3);for(let i=0;i<3;i++){lightKey(M[i],500);note(M[i],0,.5);await nap(620)}await show('A block of three.',500,'Here is the first block. It has three yellow dots: C, D and E.');
-     hint(x=>x>M[0]&&x<M[2]&&!M.includes(x));await show('Whole steps.',600,'Inside a block, leave out one key each time, black or white. That move is called a whole step. The lit keys are the ones we leave out.');
-     hint(x=>x===M[3]);await show('Then a half step.',600,'When the block is finished, go to the very next key. That move is called a half step. From E, the very next key is F.');hint(()=>false);
-     pellets(M,3,7,true);for(let i=3;i<7;i++){lightKey(M[i],500);note(M[i],0,.5);await nap(620)}await show('A block of four.',500,'Here is the second block. It has four blue dots: F, G, A and B.');
-     pellets(M,7,8,true);lightKey(M[7],700);note(M[7],0,.9);await show('Home again.',600,'Then one more half step takes you home to C. The last dot is yellow again, because it starts the next block of three. So a major scale is a block of three, a block of four, and then home.');}
-   else{await say('Today’s new scale is '+S.name+'. It has the same two blocks, but it starts on '+S.notes[0]+'.');
-     pellets(M,0,3);for(let i=0;i<3;i++){lightKey(M[i],500);note(M[i],0,.5);await nap(600)}await show('Three: '+S.notes.slice(0,3).join(', ')+'.',500,'The block of three is '+listAnd(S.notes.slice(0,3))+'.');
-     pellets(M,3,7,true);for(let i=3;i<7;i++){lightKey(M[i],500);note(M[i],0,.5);await nap(600)}await show('Four: '+S.notes.slice(3,7).join(', ')+'.',500,'The block of four is '+listAnd(S.notes.slice(3,7))+'.');
-     pellets(M,7,8,true);lightKey(M[7],700);note(M[7],0,.9);await say('Then a half step takes you home to '+S.notes[7]+'.'+(S.n==='F sharp'?' E sharp is another name for the white key F.':'')+' The last dot is yellow again, because it starts the next block of three.')}
+     q('Whole steps and half steps.',box(keysPage({names:LETTER})));
+     await show('Whole steps and half steps.',400,'Today you will learn a scale. A scale moves by whole steps and half steps. For reading, we count only the white keys. For scales, we count every key, black or white.');
+     setPic(keysPage({names:['E','F'],hot:[4,5]}));note(64,0,.7);note(65,.8,.9);await show('E to F is a half step.',700,'E to F is a half step. A half step goes to the very next key. There is no key between E and F.');
+     setPic(keysPage({names:['C','D'],hot:[0,2]}));note(60,0,.7);note(62,.8,.9);await show('C to D is a whole step.',700,'C to D is a whole step. A whole step leaves out one key, black or white. Here, the key we leave out is the black key between C and D.')}
+   q('The '+S.name+' scale.',box(scalePage(S,{upto:0.5})));
+   await say(n===1?'Now here is the C major scale. A major scale is made of two blocks.':'Today’s new scale is '+S.name+'. It has the same two blocks, but it starts on '+S.notes[0]+'.');
+   setPr('A block of 3.');await run(0,3);await show('A block of 3.',500,'The yellow block has three notes: '+listAnd(S.notes.slice(0,3))+'.');
+   if(n===1){setPic(scalePage(S,{upto:4,steps:1,hot:2}));await show('Then a half step.',600,'After the block of three, there is a half step. '+S.notes[2]+' to '+S.notes[3]+' is a half step.')}
+   setPr('A block of 4.');await run(3,7);await show('A block of 4.',500,'The blue block has four notes: '+listAnd(S.notes.slice(3,7))+'.');
+   setPr('Home again.');await run(7,8,{steps:1,hot:6});await show('Home again.',600,'Then one more half step takes you home to '+S.notes[7]+'.'+(S.n==='F sharp'?' The key just before it is called E sharp here. E sharp is another name for the white key F, because sharp means the very next key to the right.':'')+' It is yellow again, because a new block of three starts there.');
+   if(n===1){setPic(scalePage(S,{steps:1}));await show('Look at the steps.',700,'Inside each block, every move is a whole step. Between the blocks there is a half step, and one more half step takes you home.')}
+   setPic(scalePage(S,{hands:1}));await show('Two hands share the scale.',600,'Two hands share the scale. Your left hand plays the yellow block, with fingers three, two and one. Your right hand plays the blue block and the last key, with fingers one, two, three, four and five.');
+   q('The same blocks again.',kb(36,84));centerKb(M[4]);
    twoOct(M);centerKb(M[7]);
    await show('The same blocks again.',0,'In the next octave, the same two blocks come again.');for(const m of [...M,...M.slice(1).map(x=>x+12)]){lightKey(m,300);note(m,0,.35);await nap(330)}
    await show('Now you try.',300,'Now it is your turn.')},
    async together(){
-   const S=SCALES[(lst('4.8').lvl||1)-1];q('Two blocks, two hands.',kb(36,84));centerKb(S.ms[4]);pellets(S.ms,0,8,false,true);
+   const S=SCALES[(lst('4.8').lvl||1)-1];const card='<div id="sp" style="width:100%;display:grid;justify-items:center">'+scalePage(S,{hands:1,w:620})+'</div>';q('Two blocks, two hands.',card+kb(36,84));centerKb(S.ms[4]);pellets(S.ms,0,8,false,true);
    await say('Now we play together. Your left hand plays the block of three, with fingers three, two and one. Your right hand plays the block of four and the last key, with fingers one, two, three, four and five.');const st=lst('4.8');
    const blackTip=async m=>{if(!st.fwd&&BLACK.has(m%12)){st.fwd=true;await say('This key is black, so move your whole hand a little forward, in toward the black keys.')}};
-   setPr('Left hand: the block of three.');for(let i=0;i<3;i++){hint(x=>x===S.ms[i]);await blackTip(S.ms[i]);await key1Of(S.ms[i])}
-   setPr('Right hand: the block of four.');for(let i=3;i<8;i++){hint(x=>x===S.ms[i]);await blackTip(S.ms[i]);await key1Of(S.ms[i])}
+   setPr('Left hand: the block of three.');for(let i=0;i<3;i++){setPr('Left hand: finger '+[3,2,1][i]+' plays '+short(S.notes[i])+'.');hint(x=>x===S.ms[i]);await blackTip(S.ms[i]);await key1Of(S.ms[i])}
+   setPr('Right hand: the block of four.');for(let i=3;i<8;i++){setPr('Right hand: finger '+(i-2)+' plays '+short(S.notes[i])+'.');hint(x=>x===S.ms[i]);await blackTip(S.ms[i]);await key1Of(S.ms[i])}
    hint(()=>false);await fbSay('Well done. You played the whole '+S.name+' scale with two hands.',300);setFb('');
-   setPr('Follow the dots.');await say('Now play it again. The dots show you the way, but the keys are not lit.');await playScale(S,true);await fbSay('That is right. You played '+S.name+'.',300);setFb('');
-   const n=lst('4.8').lvl||1;if(n<2)return;const T=SCALES[n-2],M2=ms2(T);q(T.name+', two octaves.',kb(36,96));centerKb(T.ms[4]);pellets(M2,0,15,false,true);
+   setPr('Play '+S.name+' and say the names.');await say('Now play it again, and say the name of each key. The picture and the dots are there to help you.');await playScale(S,true);await fbSay('That is right. You played '+S.name+'.',300);setFb('');
+   $('#sp')?.remove();pelClear();setPr('Now the dots are hidden.');await say('Now I have hidden the dots. Build '+S.name+' yourself. Start on '+S.notes[0]+'. In the yellow block, leave out one key each time. Then a half step goes to the very next key. In the blue block, leave out one key each time. Then one more half step takes you home.');await playScale(S,false);await fbSay('Well done. You built the whole '+S.name+' scale yourself.',300);setFb('');
+   const n=lst('4.8').lvl||1;if(n<2)return;const T=SCALES[n-2],M2=ms2(T);$('#sp')?.remove();q(T.name+', two octaves.',kb(36,96));centerKb(T.ms[4]);pellets(M2,0,15,false,true);
    await say('You know the '+T.name+' scale. Now play it over two octaves. The left hand plays each yellow block, and the right hand plays each blue block. Your hands take turns jumping over each other, like leapfrog. After the first blue block, your left hand jumps over your right hand to the next yellow block. Then your right hand jumps over your left hand to the next blue block. Your right little finger plays the last key.');
    for(let i=0;i<15;i++){if(i%7===0)centerKb(M2[Math.min(14,i+5)]);hint(x=>x===M2[i]);await key1Of(M2[i])}hint(()=>false);await fbSay('Well done. You played '+T.name+' over two octaves.',300)},
    async q(rev,i){
-   const n=lst('4.8').lvl||1,S=Math.random()<.6?SCALES[n-1]:pick(SCALES.slice(0,n)),kind=i%3===1?(n>1?'see':'step'):i%3===2?'next':'play';
-   if(kind==='play'&&!rev&&i>=6&&(n>1||did('4.8'))){const S=n>1?pick(SCALES.slice(0,n-1)):SCALES[0];q(S.name+', two octaves.',kb(36,96));centerKb(S.ms[4]);await say('Play the '+S.name+' scale over two octaves. The left hand plays each yellow block, and the right hand plays each blue block and the last key.');
+   let n=lst('4.8').lvl||1,S=Math.random()<.6?SCALES[n-1]:pick(SCALES.slice(0,n)),kind=i%3===1?(n>1?'see':'step'):i%3===2?'next':'play';
+   if(kind==='play'&&!rev&&i>=6&&lst('4.8').alone===n&&(n>1||did('4.8'))){const S=n>1?pick(SCALES.slice(0,n-1)):SCALES[0];q(S.name+', two octaves.',kb(36,96));centerKb(S.ms[4]);await say('Play the '+S.name+' scale over two octaves. The left hand plays each yellow block, and the right hand plays each blue block and the last key.');
      const sl=await playScale(S,i<9,true);if(sl>2)miss('4.8',S.name+' over two octaves');await fbSay(sl===0?'That is right. You played '+S.name+' over two octaves.':sl<=2?'You played '+S.name+' over two octaves, with only a slip or two.':'You reached the end of two octaves. We will practise it again soon.',300);return sl<=2}
-   if(kind==='play'){const pel=!rev&&i<3;q('Play '+S.name+'.',kb(36,84));centerKb(S.ms[4]);await say('Play the '+S.name+' scale, from '+S.notes[0]+' to the next '+S.notes[0]+'. Play a block of three with your left hand, and then a block of four and the last key with your right hand.');
-     const sl=await playScale(S,pel);if(sl>1)miss('4.8',S.name);await fbSay(sl===0?'That is right. You played the whole '+S.name+' scale.':sl===1?'You played the whole '+S.name+' scale, with just one slip.':'You reached the end of '+S.name+'. We will practise it again soon.',300);return sl<=1}
+   if(kind==='play'){const pel=!rev&&i<3;if(!pel&&!rev&&lst('4.8').alone!==n)S=SCALES[n-1];q('Play '+S.name+'.',kb(36,84));centerKb(S.ms[4]);await say('Play the '+S.name+' scale, from '+S.notes[0]+' to the next '+S.notes[0]+'. Play a block of three with your left hand, and then a block of four and the last key with your right hand.');
+     const sl=await playScale(S,pel);if(!pel&&sl<=1&&S===SCALES[n-1])lst('4.8').alone=n;if(sl>1)miss('4.8',S.name);await fbSay(sl===0?'That is right. You played the whole '+S.name+' scale.':sl===1?'You played the whole '+S.name+' scale, with just one slip.':'You reached the end of '+S.name+'. We will practise it again soon.',300);return sl<=1}
    if(kind==='see'){const o=shuffle([S,...shuffle(SCALES.slice(0,Math.max(n,2)).filter(x=>x!==S)).slice(0,3)]);q('Which scale is this?',kb(36,84)+'<div class="answers">'+o.map(x=>'<button class="ans" style="min-width:120px;min-height:72px;padding:8px 16px" data-v="'+x.name+'"><span>'+x.name+'</span></button>').join('')+'</div>');centerKb(S.ms[4]);pellets(S.ms);
      await say('Look at the dots. Which scale is this?');let v=await tap(),ok=v===S.name;if(!ok){miss('4.8','naming '+S.name);v=await secondTry(null,'That is not quite right. Look at the first dot on the left. Its key gives the scale its name. Now it is your turn to try again.')}
      markAns(S.name,v===S.name?'right':'show');for(const m of S.ms){note(m,0,.3);await nap(230)}await fbSay((v===S.name?'That is right. ':'')+'This is '+S.name+'. It starts on '+S.notes[0]+'.',300);return ok}
@@ -2241,7 +2256,7 @@ Object.assign(L,{
    q('What comes next?',kb(36,84));centerKb(S.ms[4]);pellets(S.ms,0,j+1);await say('This is the start of '+S.name+'. '+(j===2?'The block of three is finished. ':j===6?'The block of four is finished. ':'')+'Play the next key of the scale.');let t=0;
    while(true){const m=await key1();if(m===S.ms[j+1]){hint(()=>false);pellets(S.ms,0,j+2);await fbSay('That is right. From '+S.notes[j]+' to '+S.notes[j+1]+' is a '+(half?'half':'whole')+' step.',300);return t===0}
      t++;if(t===1){miss('4.8',S.name+' after '+S.notes[j]);await fbSay('That is not quite right. '+(half?'The block is finished, so go to the very next key.':'You are inside a block, so leave out one key, black or white.')+' Now it is your turn to try again.')}else{hint(x=>x===S.ms[j+1]);await fbSay('The next key is '+S.notes[j+1]+'. I have lit it for you. Play it now.')}}},
-   done(r){const st=lst('4.8'),n=st.lvl||1;if(r>=8&&n<maxSc()){st.lvl=n+1;st.intros=0;return false}return n>=maxSc()&&r>=9}}
+   done(r){const st=lst('4.8'),n=st.lvl||1;/* a scale passes only after the child has played it with no dots */if(st.alone!==n)return false;if(r>=8&&n<maxSc()){st.lvl=n+1;st.intros=0;return false}return n>=maxSc()&&r>=9}}
 });
 /* ---------- the chords of a key: every other dot of the scale ---------- */
 const degM=(S,j)=>S.ms[j%7]+12*Math.floor(j/7),FR=[[1,3,5],[1,2,5],[1,3,5]],FL=[[5,3,1],[5,3,1],[5,2,1]],POS=['root position','first inversion','second inversion'];
