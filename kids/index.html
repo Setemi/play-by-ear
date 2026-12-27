@@ -87,8 +87,9 @@ h2{font-size:24px;margin:0 0 10px;line-height:1.2}
 .kb .pel.sq{border-radius:7px}.kb .b .pel.sq{border-radius:6px}.kb .pel.sm{font-size:12px}.kb .b .pel.sm{font-size:10px;letter-spacing:-.5px}
 .pickrow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}.pickrow button{min-height:46px;padding:8px 14px;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:700 17px Andika,sans-serif;cursor:pointer}.pickrow button.on{background:var(--lead);border-color:var(--lead);color:#fff}
 .kb .nm{position:absolute;left:0;right:0;bottom:8px;text-align:center;font:700 18px/1.05 Andika,sans-serif;color:#16181d;pointer-events:none}.kb .b .nm{bottom:7px;font-size:12px;color:#fff}
-.kb .pel.w{background:#fff;border-color:#16181d;box-shadow:none;color:#16181d}.kb .pel.y{background:#f7ca2a;border-color:#16181d;box-shadow:none;color:#16181d}
-.kb .pel.gone{background:none;border:2.5px dashed #c2401c;box-shadow:none}.kb .pel.ring{background:none;border:3px solid #fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.35)}
+.kb .b .pel.sm{width:30px;height:30px;margin-left:-15px;font-size:13px}.kb .pel.w{background:#e3e8ef;border-color:#16181d;box-shadow:none;color:#16181d}.kb .pel.y{background:#f7ca2a;border-color:#16181d;box-shadow:none;color:#16181d}
+.kb .pel.gone{background:none;border:2.5px dashed #c2401c;box-shadow:none}.kb .b .pel.w{background:#fff}.kb .pel.dot{border:0;box-shadow:none}.kb .b.fill{box-shadow:inset 0 0 0 2px #16181d,inset 0 0 0 4px #fff}
+.kbunder{display:block;height:30px;overflow:visible}
 .kbover{display:block;height:74px;overflow:visible}
 .kb .band{box-shadow:inset 0 -34px 0 color-mix(in srgb,var(--lead) 13%,transparent)}
 .kb.dimw .w{background:color-mix(in srgb,var(--ivory) 82%,#9a978f)}
@@ -2110,7 +2111,7 @@ const SCALES=[['C',0,'C D E F G A B C'],['G',7,'G A B C D E F# G'],['D',2,'D E F
   .map(([n,r,t])=>({n,name:n+' major',ms:[0,2,4,5,7,9,11,12].map(i=>48+r+i),notes:t.split(' ').map(x=>x.replace('#',' sharp').replace(/^([A-G])b$/,'$1 flat'))}));
 /* six scales that start on a white key; the other six wait for the parent's switch */
 const maxSc=()=>store.fam.scales==='all'?12:6;
-const pelClear=()=>{main.querySelectorAll('.pel,.kbover,.nm').forEach(x=>x.remove());main.querySelectorAll('.kb [data-m]').forEach(k=>{k.style.background=''})};
+const pelClear=()=>{main.querySelectorAll('.pel,.kbover,.kbunder,.nm').forEach(x=>x.remove());main.querySelectorAll('.kb [data-m]').forEach(k=>{k.style.background='';k.classList.remove('fill')})};
 /* put a pellet on each key of the scale: which = how many of its eight keys to mark */
 const dotCls=i=>i%7<3?'p3':'p4',HANDS=[3,2,1,1,2,3,4];
 function putDot(m,cls,txt=''){main.querySelector('.kb [data-m="'+m+'"]')?.insertAdjacentHTML('beforeend','<i class="pel '+cls+'">'+txt+'</i>')}
@@ -2181,28 +2182,31 @@ const degM=(S,j)=>S.ms[j%7]+12*Math.floor(j/7),FR=[[1,3,5],[1,2,5],[1,3,5]],FL=[
 function keyChord(S,d,inv=0){let a=[d,d+2,d+4].map(j=>({m:degM(S,j),j:j%7,n:S.notes[j%7],root:j===d}));const iv=[a[1].m-a[0].m,a[2].m-a[0].m].join();for(let k=0;k<inv;k++){const x=a.shift();a.push({...x,m:x.m+12})}
   return {S,d,inv,notes:a,ms:a.map(x=>x.m),name:S.notes[d]+(iv==='4,7'?' major':iv==='3,7'?' minor':' diminished')}}
 /* The styles have the same names and order as the printed chord sheets. */
-const CHCOL={"0M":"#d7263d","5M":"#f2c230","7M":"#1f5fd1","9m":"#2a9d5c","2m":"#f07a1a","4m":"#7b3fb8","2M":"#f06fa4","4M":"#8a5a35","9M":"#1b1b1f","0d":"#6b7280","1d":"#6b7280","2d":"#6b7280","3d":"#6b7280","4d":"#6b7280","5d":"#6b7280","6d":"#6b7280","7d":"#6b7280","8d":"#6b7280","9d":"#6b7280","10d":"#6b7280","11d":"#6b7280","11m":"#128c94","6m":"#9ab52a","1m":"#5bb8ea","7m":"#7a1f3d","10M":"#1f5fd1","3M":"#d7263d","0m":"#2a9d5c","5m":"#f2c230","8M":"#f07a1a","1M":"#7b3fb8","3m":"#f06fa4","6M":"#1b1b1f","10m":"#8a5a35","8m":"#128c94","11M":"#7a1f3d"};
+const CHCOL={"0M":"#d7263d","5M":"#f2c230","7M":"#1f5fd1","9m":"#2a9d5c","2m":"#f07a1a","4m":"#7b3fb8","2M":"#f06fa4","4M":"#8a5a35","9M":"#f07a1a","0d":"#6b7280","1d":"#6b7280","2d":"#6b7280","3d":"#6b7280","4d":"#6b7280","5d":"#6b7280","6d":"#6b7280","7d":"#6b7280","8d":"#6b7280","9d":"#6b7280","10d":"#6b7280","11d":"#6b7280","11m":"#128c94","6m":"#9ab52a","1m":"#5bb8ea","7m":"#7a1f3d","10M":"#1f5fd1","3M":"#d7263d","0m":"#2a9d5c","5m":"#f2c230","8M":"#7b3fb8","1M":"#f06fa4","3m":"#128c94","6M":"#9ab52a","10m":"#8a5a35","8m":"#7a1f3d","11M":"#d7263d"};
 const STYLES=[['flag','Flag'],['colour','Colour'],['move','Moving note'],['gap','Wide gap'],['scale','Scale colours']];
 /* pic: which picture this screen starts with, and whether Moving note may show (its arrow would answer a question) */
 let pic={def:'flag'};
 const picList=()=>STYLES.map(x=>x[0]).filter(x=>(x!=='move'||pic.move)&&(x!=='gap'||pic.all||lst('6.9').gap));
 const chStyle=()=>{if(pic.force)return pic.force;const c=(K()||{}).chStyle;return c&&picList().includes(c)?c:pic.def};
+const CAPT={flag:'The flag points at the root, and it tells you the name of the chord.',colour:'The three positions have one colour, because they are the same chord. The root has a dot.',move:'The arrow shows the note that moves one octave higher. The root is yellow.',gap:'The root is yellow. It is on the right side of the wide gap. When there is no wide gap, the root is on the left.',scale:'The dots keep their yellow and blue colours from the scale. The root has a square dot.'};
 const setStyle=v=>{K().chStyle=v;touch('kids/'+kid)};
 /* how the root is marked in the style on the screen */
-const rootMark=()=>({flag:'key with the flag',colour:'key with the white ring',move:'yellow dot',gap:'yellow dot',scale:'square dot'})[chStyle()];
+const rootMark=()=>({flag:'key with the flag',colour:'key with the dot',move:'yellow dot',gap:'yellow dot',scale:'square dot'})[chStyle()];
 const chordCol=c=>{const r=c.notes.find(x=>x.root).m%12;return CHCOL[r+(c.name.endsWith('major')?'M':c.name.endsWith('minor')?'m':'d')]||'#6b7280'};
 const inkOn=h=>{const n=parseInt(h.slice(1),16),l=.299*(n>>16)+.587*(n>>8&255)+.114*(n&255);return l>150?'#16181d':'#fff'};
 const keyEl=m=>main.querySelector('.kb [data-m="'+m+'"]');
 /* a strip above the keys that scrolls with them. draw gets a function from a key to its place across the strip */
-function overKeys(draw){const w=main.querySelector('.kbw'),k=main.querySelector('.kb');if(!w||!k)return;const L0=w.getBoundingClientRect().left,X=m=>{const r=keyEl(m).getBoundingClientRect();return r.left+r.width/2-L0+w.scrollLeft};
-  const W=w.scrollWidth;k.insertAdjacentHTML('beforebegin','<svg class="kbover" width="'+W+'" height="74" viewBox="0 0 '+W+' 74" aria-hidden="true">'+draw(X)+'</svg>')}
+function overKeys(draw,under=false){const w=main.querySelector('.kbw'),k=main.querySelector('.kb');if(!w||!k)return;const L0=w.getBoundingClientRect().left,X=m=>{const r=keyEl(m).getBoundingClientRect();return r.left+r.width/2-L0+w.scrollLeft};
+  const W=w.scrollWidth;const H=under?30:74;k.insertAdjacentHTML(under?'afterend':'beforebegin','<svg class="'+(under?'kbunder':'kbover')+'" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" aria-hidden="true">'+draw(X)+'</svg>')}
 const oText=(x,y,t,c,z=17)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" style="font:700 '+z+'px Andika,sans-serif;fill:'+c+'">'+t+'</text>';
 let lastView=null;
 function chordDots(c,txt=()=>''){
   pelClear();lastView=[c,txt];const st=chStyle(),N=c.notes,root=N.find(x=>x.root),cls=t=>t.length>1?' sm':'';if(!keyEl(N[0].m))return;
   if(st==='scale')N.forEach((x,k)=>putDot(x.m,dotCls(x.j)+(x.root?' sq':'')+cls(txt(x,k)),txt(x,k)));
-  else if(st==='colour'){const h=chordCol(c);N.forEach((x,k)=>{const e=keyEl(x.m);e.style.background=h;if(x.root)putDot(x.m,'ring');const t=txt(x,k);if(t)e.insertAdjacentHTML('beforeend','<i class="nm" style="font-style:normal;color:'+inkOn(h)+(BLACK.has(x.m%12)?';bottom:14px;font-size:14px':';bottom:21px')+'">'+t+'</i>')})}
-  else{N.forEach((x,k)=>putDot(x.m,(x.root?'y':'w')+cls(txt(x,k)),txt(x,k)));
+  else{/* note names and finger numbers go below the keys, where they are big enough to read */
+    if(N.some((x,k)=>txt(x,k)))overKeys(X=>N.map((x,k)=>oText(X(x.m),23,txt(x,k),'var(--ink)',21)).join(''),true);
+    if(st==='colour'){const h=chordCol(c);N.forEach(x=>{const e=keyEl(x.m);e.style.background=h;if(e.classList.contains('b'))e.classList.add('fill');if(x.root){putDot(x.m,'dot');e.querySelector('.pel').style.background=inkOn(h)}})}
+    else N.forEach(x=>putDot(x.m,x.root?'y':'w'));
     if(st==='flag'){keyEl(root.m).style.background='#f7ca2a';const name=short(c.name),w=name.length*10+30;overKeys(X=>{const x=X(root.m);return '<rect x="'+(x-w/2)+'" y="4" width="'+w+'" height="36" rx="8" fill="#f7ca2a" stroke="#16181d" stroke-width="2.5"/>'+oText(x,28,name,'#16181d',18)+'<path d="M'+x+' 41V69M'+(x-8)+' 60L'+x+' 70L'+(x+8)+' 60" fill="none" stroke="#16181d" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>'})}
     if(st==='gap')overKeys(X=>[0,1].map(i=>{const a=N[i].m,b=N[i+1].m,wide=b-a>=5,x0=X(a)+(i?4:0),x1=X(b)-(i?0:4),col=wide?'#1b70bd':'#7d8390';return '<path d="M'+x0+' 70V46H'+x1+'V70" fill="none" stroke="'+col+'" stroke-width="'+(wide?8:4)+'"/>'+oText((x0+x1)/2,34,wide?'wide gap':'small',wide?'#125390':'#5b6170',wide?18:15)}).join(''));
     if(st==='move'&&c.inv){const top=N[2],from=top.m-12;if(keyEl(from))putDot(from,'gone');overKeys(X=>{const a=X(from),b=X(top.m),m=(a+b)/2;return '<path d="M'+a+' 72C'+a+' 26 '+b+' 26 '+b+' 68M'+(b-10)+' 58L'+b+' 70L'+(b+9)+' 57" fill="none" stroke="#c2401c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'+oText(m,24,short(top.n)+' moves','#a8371a',17)})}}
@@ -2286,7 +2290,7 @@ async function lookUp(){pic={def:'flag',move:true,all:true};
   while(true){
     if(v==='all'){const a=await allKeys('<div class="pickrow"><button data-v="vall" class="on">All the keys</button><button data-v="vs1">Scales and chords</button></div>');if(a==='end')return;v=a.slice(1);continue}
     const S=SCALES[k],isS=v[0]==='s';if(isS&&!one&&(lab==='right'||lab==='left'))lab='both';if(!isS&&lab==='both')lab='right';const two=v==='s2',c=isS?null:keyChord(S,+v,inv),M=isS?(two?ms2(S):S.ms):c.ms,N=isS?(two?nt2(S):S.notes):c.notes.map(x=>x.n),title=isS?S.name+', '+(two?'two octaves':'one octave'):c.name+', '+POS[inv];
-    q(title,'<div class="pickrow"><button data-v="vall">All the keys</button><button data-v="vs1" class="on">Scales and chords</button></div><div class="pickrow" style="align-items:center">'+SCALES.map((x,j)=>(j===6?'<span style="color:var(--mute);font-size:15px;margin-left:10px">More scales</span>':'')+btn('k'+j,short(x.n),j===k)).join('')+'</div>'+kb(36,96)+(isS?'':'<div class="pickrow" style="align-items:center"><span style="color:var(--mute);font-size:15px">Picture</span>'+STYLES.map(x=>btn('z'+x[0],x[1],x[0]===chStyle())).join('')+'</div>')+'<div class="row" style="justify-content:center"><button class="big" data-v="play" style="min-height:52px;padding:10px 34px;font-size:20px">Play it</button><button class="again" data-v="end">Finish</button></div>'+
+    q(title,'<div class="pickrow"><button data-v="vall">All the keys</button><button data-v="vs1" class="on">Scales and chords</button></div><div class="pickrow" style="align-items:center">'+SCALES.map((x,j)=>(j===6?'<span style="color:var(--mute);font-size:15px;margin-left:10px">More scales</span>':'')+btn('k'+j,short(x.n),j===k)).join('')+'</div>'+kb(36,96)+(isS?'':'<div class="pickrow" style="align-items:center"><span style="color:var(--mute);font-size:15px">Picture</span>'+STYLES.map(x=>btn('z'+x[0],x[1],x[0]===chStyle())).join('')+'</div>')+(isS?'':'<p class="small" style="text-align:center;margin:0">'+CAPT[chStyle()]+'</p>')+'<div class="row" style="justify-content:center"><button class="big" data-v="play" style="min-height:52px;padding:10px 34px;font-size:20px">Play it</button><button class="again" data-v="end">Finish</button></div>'+
       '<div class="pickrow">'+btn('vs1','One octave',v==='s1')+btn('vs2','Two octaves',v==='s2')+'</div><div class="pickrow">'+[0,1,2,3,4,5,6].map(d=>btn('v'+d,(d+1)+'. '+short(keyChord(S,d).name),v===String(d))).join('')+'</div>'+
       (isS?'':'<div class="pickrow">'+POS.map((p,j)=>btn('i'+j,p[0].toUpperCase()+p.slice(1),j===inv)).join('')+'</div>')+
       '<div class="pickrow">'+btn('lnames','Note names',lab==='names')+(isS?btn('lboth','Fingers for two hands',lab==='both'):'')+(!isS||one?btn('lright',isS?'Right hand alone':'Right hand fingers',lab==='right')+btn('lleft',isS?'Left hand alone':'Left hand fingers',lab==='left'):'')+'</div>');
