@@ -83,7 +83,7 @@ h2{font-size:24px;margin:0 0 10px;line-height:1.2}
 .kb .pel{position:absolute;left:50%;bottom:20px;width:24px;height:24px;margin-left:-12px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px var(--ink);pointer-events:none}
 .kb .pel{display:grid;place-items:center;font:700 15px/1 Andika,sans-serif;color:#fff}.kb .pel.p3{color:#16181d}
 .kb .b .pel{bottom:12px;width:20px;height:20px;margin-left:-10px}
-.kb .pel.p3{background:#f6cf1f}.kb .pel.p4{background:#1f8fe5}
+.kb .pel.p3{background:#f6cf1f}.kb .pel.p4{background:#1f8fe5}.kb .pel.p4:empty::after{content:'';width:8px;height:8px;border-radius:50%;background:#fff}
 .kb.dimw .w{background:color-mix(in srgb,var(--ivory) 82%,#9a978f)}
 /* signs */
 .signs{display:flex;gap:clamp(10px,3vw,26px);align-items:flex-end;justify-content:center;min-height:210px}
@@ -2090,15 +2090,15 @@ Object.assign(L,{
      await say('You know the scale from do to high do. When do is on C, we call it the C major scale. Now you will learn a trick to remember it, and it works for every major scale. A major scale is made of two blocks.');
      hint(x=>x===64||x===65);await show('Every key counts.',500,'You know steps and skips. They count white keys only, for reading notes. For scales, we count every key, black or white. The very next key, black or white, is a half step.');
      hint(x=>x===60||x===62);await say('Two half steps make a whole step.');hint(()=>false);
-     pellets(M,0,3);for(let i=0;i<3;i++){lightKey(M[i],500);note(M[i],0,.5);await nap(620)}await show('A block of three.',500,'Here is the first block. It has three dots: C, D and E.');
+     pellets(M,0,3);for(let i=0;i<3;i++){lightKey(M[i],500);note(M[i],0,.5);await nap(620)}await show('A block of three.',500,'Here is the first block. It has three yellow dots: C, D and E.');
      hint(x=>x>M[0]&&x<M[2]&&!M.includes(x));await show('Whole steps.',600,'Inside a block, leave out one key each time, black or white. That move is called a whole step. The lit keys are the ones we leave out.');
      hint(x=>x===M[3]);await show('Then a half step.',600,'When the block is finished, go to the very next key. That move is called a half step. From E, the very next key is F.');hint(()=>false);
-     pellets(M,3,7,true);for(let i=3;i<7;i++){lightKey(M[i],500);note(M[i],0,.5);await nap(620)}await show('A block of four.',500,'Here is the second block. It has four dots: F, G, A and B.');
-     pellets(M,7,8,true);lightKey(M[7],700);note(M[7],0,.9);await show('Home again.',600,'Then one more half step takes you home to C. So a major scale is a block of three, a block of four, and then home.');}
+     pellets(M,3,7,true);for(let i=3;i<7;i++){lightKey(M[i],500);note(M[i],0,.5);await nap(620)}await show('A block of four.',500,'Here is the second block. It has four blue dots: F, G, A and B.');
+     pellets(M,7,8,true);lightKey(M[7],700);note(M[7],0,.9);await show('Home again.',600,'Then one more half step takes you home to C. The last dot is yellow again, because it starts the next block of three. So a major scale is a block of three, a block of four, and then home.');}
    else{await say('Today’s new scale is '+S.name+'. It has the same two blocks, but it starts on '+S.notes[0]+'.');
      pellets(M,0,3);for(let i=0;i<3;i++){lightKey(M[i],500);note(M[i],0,.5);await nap(600)}await show('Three: '+S.notes.slice(0,3).join(', ')+'.',500,'The block of three is '+listAnd(S.notes.slice(0,3))+'.');
      pellets(M,3,7,true);for(let i=3;i<7;i++){lightKey(M[i],500);note(M[i],0,.5);await nap(600)}await show('Four: '+S.notes.slice(3,7).join(', ')+'.',500,'The block of four is '+listAnd(S.notes.slice(3,7))+'.');
-     pellets(M,7,8,true);lightKey(M[7],700);note(M[7],0,.9);await say('Then a half step takes you home to '+S.notes[7]+'.'+(S.n==='F sharp'?' E sharp is another name for the white key F.':''))}
+     pellets(M,7,8,true);lightKey(M[7],700);note(M[7],0,.9);await say('Then a half step takes you home to '+S.notes[7]+'.'+(S.n==='F sharp'?' E sharp is another name for the white key F.':'')+' The last dot is yellow again, because it starts the next block of three.')}
    twoOct(M);centerKb(M[7]);
    await show('The same blocks again.',0,'In the next octave, the same two blocks come again.');for(const m of [...M,...M.slice(1).map(x=>x+12)]){lightKey(m,300);note(m,0,.35);await nap(330)}
    await show('Now you try.',300,'Now it is your turn.')},
