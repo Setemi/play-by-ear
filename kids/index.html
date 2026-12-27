@@ -81,9 +81,9 @@ h2{font-size:24px;margin:0 0 10px;line-height:1.2}
 .kb .b.miss{background:linear-gradient(#2a2d35,#8a8f9b)}
 .kb .b.hint{background:linear-gradient(#2a2d35,var(--accent))}
 .kb .pel{position:absolute;left:50%;bottom:20px;width:24px;height:24px;margin-left:-12px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px var(--ink);pointer-events:none}
-.kb .pel{display:grid;place-items:center;font:700 15px/1 Andika,sans-serif;color:#fff}.kb .pel.p1{color:var(--ink)}
+.kb .pel{display:grid;place-items:center;font:700 15px/1 Andika,sans-serif;color:#fff}.kb .pel.p3{color:#16181d}
 .kb .b .pel{bottom:12px;width:20px;height:20px;margin-left:-10px}
-.kb .pel.p3{background:var(--lead)}.kb .pel.p4{background:var(--accent)}.kb .pel.p1{background:var(--ivory);border-color:var(--ink)}
+.kb .pel.p3{background:#f6cf1f}.kb .pel.p4{background:#1f8fe5}
 .kb.dimw .w{background:color-mix(in srgb,var(--ivory) 82%,#9a978f)}
 /* signs */
 .signs{display:flex;gap:clamp(10px,3vw,26px);align-items:flex-end;justify-content:center;min-height:210px}
@@ -2064,14 +2064,17 @@ Object.assign(L,{
    async q(rev,i){const lv=lst('5.6').lvl||1,nw=SEE[lv-1].map(chBy),set=SEE.slice(0,lv).flat().map(chBy),c=pickChord(Math.random()<.7?nw:set,this.last);this.last=c.name;const ok=await seeChord(c,set,'lesson');if(!ok)miss('5.6',c.name);return ok},
    done(r){const st=lst('5.6'),lv=st.lvl||1;if(r>=9&&lv<3){st.lvl=lv+1;st.intros=0;return false}return lv>=3&&r>=9}}
 });
-/* ---------- major scales in blocks: three pellets, then four pellets, then the last key ---------- */
+/* ---------- major scales in blocks: three yellow dots, then four blue dots.
+   The last key is yellow again, because it starts the next block of three. ---------- */
 const SCALES=[['C',0,'C D E F G A B C'],['G',7,'G A B C D E F# G'],['D',2,'D E F# G A B C# D'],['A',9,'A B C# D E F# G# A'],['E',4,'E F# G# A B C# D# E'],['F',5,'F G A Bb C D E F'],['B',11,'B C# D# E F# G# A# B'],['B flat',10,'Bb C D Eb F G A Bb'],['E flat',3,'Eb F G Ab Bb C D Eb'],['A flat',8,'Ab Bb C Db Eb F G Ab'],['D flat',1,'Db Eb F Gb Ab Bb C Db'],['F sharp',6,'F# G# A# B C# D# E# F#']]
   .map(([n,r,t])=>({n,name:n+' major',ms:[0,2,4,5,7,9,11,12].map(i=>48+r+i),notes:t.split(' ').map(x=>x.replace('#',' sharp').replace(/^([A-G])b$/,'$1 flat'))}));
 /* six scales that start on a white key; the other six wait for the parent's switch */
 const maxSc=()=>store.fam.scales==='all'?12:6;
 const pelClear=()=>main.querySelectorAll('.pel').forEach(x=>x.remove());
 /* put a pellet on each key of the scale: which = how many of its eight keys to mark */
-function pellets(ms,from=0,to=8,keep=false,nums=false){if(!keep)pelClear();ms.slice(from,to).forEach((m,j)=>{const i=(from+j)%8,k=main.querySelector('.kb [data-m="'+m+'"]');k?.insertAdjacentHTML('beforeend','<i class="pel '+(i<3?'p3':i<7?'p4':'p1')+'">'+(nums?[3,2,1,1,2,3,4,5][i]:'')+'</i>')})}
+function pellets(ms,from=0,to=8,keep=false,nums=false){if(!keep)pelClear();ms.slice(from,to).forEach((m,j)=>{const i=(from+j)%8,k=main.querySelector('.kb [data-m="'+m+'"]');k?.insertAdjacentHTML('beforeend','<i class="pel '+(i<3||i===7?'p3':'p4')+'">'+(nums?[3,2,1,1,2,3,4,5][i]:'')+'</i>')})}
+/* the pattern carries on: the last yellow dot starts the next block of three */
+function twoOct(M){pellets(M);M.slice(1).forEach((m,j)=>main.querySelector('.kb [data-m="'+(m+12)+'"]')?.insertAdjacentHTML('beforeend','<i class="pel '+(j<2||j===6?'p3':'p4')+'"></i>'))}
 const stepWord=(ms,i)=>ms[i+1]-ms[i]===1?'a half step, so go to the very next key':'a whole step, so leave out one key, black or white';
 /* play one scale from its lowest key to its highest. Returns the number of slips */
 async function playScale(S,pel){
@@ -2091,13 +2094,13 @@ Object.assign(L,{
      hint(x=>x>M[0]&&x<M[2]&&!M.includes(x));await show('Whole steps.',600,'Inside a block, leave out one key each time, black or white. That move is called a whole step. The lit keys are the ones we leave out.');
      hint(x=>x===M[3]);await show('Then a half step.',600,'When the block is finished, go to the very next key. That move is called a half step. From E, the very next key is F.');hint(()=>false);
      pellets(M,3,7,true);for(let i=3;i<7;i++){lightKey(M[i],500);note(M[i],0,.5);await nap(620)}await show('A block of four.',500,'Here is the second block. It has four dots: F, G, A and B.');
-     pellets(M,7,8,true);lightKey(M[7],700);note(M[7],0,.9);await show('Home again.',600,'Then one more half step takes you home to C. So a major scale is a block of three, a block of four, and then home.');
-     const two=[...M.slice(0,7),...M.slice(0,8).map(x=>x+12)];pelClear();pellets(M,0,7);M.map(x=>x+12).forEach((m,i)=>{const k=main.querySelector('.kb [data-m="'+m+'"]');k?.insertAdjacentHTML('beforeend','<i class="pel '+(i<3?'p3':i<7?'p4':'p1')+'"></i>')});
-     await say('In the next octave, the same two blocks come again.');for(const m of two){lightKey(m,350);note(m,0,.35);await nap(380)}}
+     pellets(M,7,8,true);lightKey(M[7],700);note(M[7],0,.9);await show('Home again.',600,'Then one more half step takes you home to C. So a major scale is a block of three, a block of four, and then home.');}
    else{await say('Today’s new scale is '+S.name+'. It has the same two blocks, but it starts on '+S.notes[0]+'.');
      pellets(M,0,3);for(let i=0;i<3;i++){lightKey(M[i],500);note(M[i],0,.5);await nap(600)}await show('Three: '+S.notes.slice(0,3).join(', ')+'.',500,'The block of three is '+listAnd(S.notes.slice(0,3))+'.');
      pellets(M,3,7,true);for(let i=3;i<7;i++){lightKey(M[i],500);note(M[i],0,.5);await nap(600)}await show('Four: '+S.notes.slice(3,7).join(', ')+'.',500,'The block of four is '+listAnd(S.notes.slice(3,7))+'.');
      pellets(M,7,8,true);lightKey(M[7],700);note(M[7],0,.9);await say('Then a half step takes you home to '+S.notes[7]+'.'+(S.n==='F sharp'?' E sharp is another name for the white key F.':''))}
+   twoOct(M);centerKb(M[7]);
+   await show('The same blocks again.',0,'In the next octave, the same two blocks come again.');for(const m of [...M,...M.slice(1).map(x=>x+12)]){lightKey(m,300);note(m,0,.35);await nap(330)}
    await show('Now you try.',300,'Now it is your turn.')},
    async together(){
    const S=SCALES[(lst('4.8').lvl||1)-1];q('Two blocks, two hands.',kb(36,84));centerKb(S.ms[4]);pellets(S.ms,0,8,false,true);
