@@ -285,9 +285,11 @@ async function voicePage(){
 
 /* ---------- storage ---------- */
 const LS='little-ears:v1';
-const newKid=id=>({id,stage:1,lessons:{},chords:{n:2,rounds:[],since:0,added:[]},days:{},updated:0});
+/* ord 2 is the course order that starts with the piano itself. Lessons keep their ids, so each child's record stays; only the stage number changes */
+const loadKid=(id,s)=>{const o=Object.assign(newKid(id),s);if(s.ord!==2){const was=s.stage||1;o.ord=2;o.stage=[1,1,2,3,4,6,7][was]||1;if(was>1&&!(o.lessons||{})['1.0'])o.lessons=Object.assign({},o.lessons,{'1.0':{log:{},pass:[],miss:{},intros:3,d8:[today()],mastered:true}})}return o};
+const newKid=id=>({id,ord:2,stage:1,lessons:{},chords:{n:2,rounds:[],since:0,added:[]},days:{},updated:0});
 const store={fam:{children:[{id:'k1',name:''},{id:'k2',name:''}],keys:88,speak:true,via:'keyboard',updated:0},kids:{k1:newKid('k1'),k2:newKid('k2')}};
-try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s&&s.fam){store.fam=Object.assign(store.fam,s.fam);for(const k of ['k1','k2'])if(s.kids&&s.kids[k])store.kids[k]=Object.assign(newKid(k),s.kids[k])}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem(LS)||'null');if(s&&s.fam){store.fam=Object.assign(store.fam,s.fam);for(const k of ['k1','k2'])if(s.kids&&s.kids[k])store.kids[k]=loadKid(k,s.kids[k])}}catch(e){}
 let db=null;const dirty=new Set();let saving=false,saveT=0;
 function touch(path){
   const o=path==='app/family'?store.fam:store.kids[path.split('/')[1]];o.updated=Date.now();
@@ -311,7 +313,7 @@ async function syncDb(){
       if(snap.exists){
         const r=JSON.parse(JSON.stringify(snap.data()));
         if((r.updated||0)>(local.updated||0)){
-          if(p==='app/family')store.fam=Object.assign(store.fam,r);else store.kids[r.id||p.split('/')[1]]=Object.assign(newKid(p.split('/')[1]),r);
+          if(p==='app/family')store.fam=Object.assign(store.fam,r);else store.kids[r.id||p.split('/')[1]]=loadKid(p.split('/')[1],r);
           changed=true;
         }else if((local.updated||0)>(r.updated||0))touch(p);
       }else if(!(snap.metadata&&snap.metadata.fromCache)&&(local.updated||0)>0)touch(p);
@@ -423,10 +425,10 @@ const STG=()=>(kid&&K()&&K().stage)||1;
 const taughtNow=new Set(),taught=id=>taughtNow.add(kid+id);
 const seenIntro=id=>taughtNow.has(kid+id)||!!(K().lessons[id]&&(K().lessons[id].intros||0)>0);
 function lettersKnown(){const st=STG(),g=K().lessons['2.3']&&K().lessons['2.3'].group;if(st>=3)return 'CDEFGAB';const seen=seenIntro('2.3');if(st===2)return g===2?(seen?'CDEFGAB':'CDE'):(seen?'CDE':'C');return 'C'}
-const sharpsKnown=()=>STG()>=5||(STG()===4&&seenIntro('4.3'));
-const stepsKnown=()=>STG()>=3||(STG()===2&&seenIntro('2.4'));
-const skipKnown=()=>STG()>=4||(STG()===3&&seenIntro('3.4'));
-const chordNamesKnown=()=>STG()>=5;
+const sharpsKnown=()=>STG()>=6||seenIntro('4.3');
+const stepsKnown=()=>STG()>=4||seenIntro('2.4');
+const skipKnown=()=>STG()>=4||seenIntro('3.4');
+const chordNamesKnown=()=>STG()>=6;
 /* flats arrive in 4.3; before that a black key has only its sharp name */
 function keyName(m){const pc=m%12;if(BLACK.has(pc))return sharpsKnown()?NOTE_NAME(m):seenIntro('2.9')?BK[pc][0]:'a black key';const l=LETTER[WK.indexOf(pc)];return lettersKnown().includes(l)?l:'a white key'}
 function whiteDist(a,b){const lo=Math.min(a,b),hi=Math.max(a,b);let n=0;for(let x=lo+1;x<=hi;x++)if(WK.includes(x%12))n++;return n}
@@ -457,7 +459,7 @@ async function teachEcho(pat,k,m,doMidi,known,playTo){
   const want=pat[k],wm=nearestOf(m,((doMidi+DEG[want])%12+12)%12),sy=syllableOf(m,doMidi);
   let s=(k===1?'The first note was right. ':k>1?'The first '+NUMW[k]+' notes were right. ':'')+'The '+ORD[k]+' note is '+SN(want,doMidi)+'. ';
   if(sy&&known.includes(sy)&&sy!==want)s+='You played '+SN(sy,doMidi)+', which is '+(m>wm?'higher':'lower')+' than '+SN(want,doMidi)+'.';
-  else s+='You played a key that is not in this song. It is '+(m>wm?'too high':'too low')+'.'+(STG()===1?' Look for the lit keys.':'');
+  else s+='You played a key that is not in this song. It is '+(m>wm?'too high':'too low')+'.';
   markMiss(m,true);await fbSay(s);note(m,0,.6);await nap(750);
   hint(x=>x===wm);note(wm,0,.9);await nap(900);markMiss(m,false);
   await say('Here is the song again, up to that note. Sing along with the piano.');await playTo(k);
@@ -601,10 +603,54 @@ function whyNotC(m){const pc=m%12;return pc===1||pc===3?'That is a black key in 
 function whyNotGroup(m,t){const pc=m%12;if(!BLACK.has(pc))return 'That is a white key. Black keys are the short ones, set back between the white keys. Find a group of '+t+' black keys.';return 'That black key is in a group of '+([1,3].includes(pc)?'two':'three')+'. Count the black keys in its group. We want a group of '+t+'.'}
 async function findGroup(t){const test=t==='two'?m=>[1,3].includes(m%12):m=>[6,8,10].includes(m%12);let n=0;while(true){const m=await key1();if(test(m)){await fbSay('That is right. That black key is in a group of '+t+'.',300);hint(()=>false);return}n++;markMiss(m,true);await fbSay(whyNotGroup(m,t));markMiss(m,false);if(n>=2)hint(test)}}
 async function secondTry(replay,line){await fbSay(line||'Listen once more, and try again.');if(replay)await replay();return await tap()}
-/* ---------- Stage 1 lessons ---------- */
+/* ---------- lessons ---------- */
 const PATS=[['G','E'],['E','G'],['G','E','G'],['E','G','E'],['G','G','E'],['E','E','G'],['G','E','E'],['E','G','G'],['G','E','G','E']];
 async function fbSay(t,ms=0){setFb(t);await say(t);if(ms)await nap(ms)}
+/* a small picture of all 88 keys. on(m) says which keys are coloured */
+function wholePiano(on=()=>false){let h='',b='',x=0;for(let m=21;m<=108;m++){const f=on(m)?'var(--lead)':null;if(BLACK.has(m%12))b+='<rect x="'+(x*20-6)+'" y="2" width="12" height="100" rx="2" fill="'+(f||'#17181c')+'" stroke="#17181c"/>';else{h+='<rect x="'+(x*20+.5)+'" y="2" width="19" height="160" rx="3" fill="'+(f||'#fffef8')+'" stroke="#9a978f"/>';x++}}
+  return '<div id="pic" style="width:100%;display:grid;justify-items:center"><svg viewBox="0 0 1041 166" style="width:100%;height:auto" role="img" aria-label="the whole piano">'+h+b+'</svg></div>'}
+const SIDE={left:{t:m=>m<=55,name:'left side',s:'low'},right:{t:m=>m>=72,name:'right side',s:'high'}};
+/* play one key of a kind, on a side of the piano. Returns true if the first try was right */
+async function findKind(color,side,lit){let first=true;const okC=m=>!color||BLACK.has(m%12)===(color==='black'),okS=m=>!side||SIDE[side].t(m);
+  const what='a '+(color?color+' ':'')+'key'+(side?' on the '+SIDE[side].name:'');
+  if(lit)hint(m=>okC(m)&&okS(m));
+  while(true){const m=await key1();if(okC(m)&&okS(m)){hint(()=>false);await fbSay('That is right. You played '+what+'.',300);return first}
+    if(first)miss('1.0',what);const again=!first;first=false;markMiss(m,true);
+    let t='';if(!okC(m))t+=color==='white'?'That is a black key. The white keys are the long ones. ':'That is a white key. The black keys are the short ones, set back between the white keys. ';
+    if(!okS(m))t+=side==='left'?'That key is not low enough. The low keys are on the left side, so go further to the left. ':'That key is not high enough. The high keys are on the right side, so go further to the right. ';
+    await fbSay(t+'Now it is your turn to try again.');markMiss(m,false);if(again)hint(x=>okC(x)&&okS(x))}}
 const L={
+ '1.0':{name:'Meet the piano',strand:'Keys',async intro(){
+   q('This is a piano keyboard.',wholePiano());
+   await show('This is a piano keyboard.',500,'This is a picture of a whole piano keyboard. It is long, so look all the way along it, from one side to the other.');
+   setPic(wholePiano(m=>!BLACK.has(m%12)));await show('The white keys are long.',900,'The long keys are called the white keys.');
+   setPic(wholePiano(m=>BLACK.has(m%12)));await show('The black keys are short.',900,'The short keys are called the black keys. They are set back, between the white keys.');
+   setPic(wholePiano(m=>m<=47));await show('The left side is low.',0,'This is the left side of the piano. The keys here make low sounds. Listen.');for(const m of [28,33,40]){setPic(wholePiano(x=>x===m));note(m,0,1);await nap(900)}
+   setPic(wholePiano(m=>m>=79));await show('The right side is high.',0,'This is the right side of the piano. The keys here make high sounds. Listen.');for(const m of [84,91,96]){setPic(wholePiano(x=>x===m));note(m,0,1);await nap(900)}
+   setPic(wholePiano(m=>m>=53&&m<=71));await show('This is the middle.',0,'This is the middle of the piano. You will often play here. Listen.');for(const m of [60,64,67]){setPic(wholePiano(x=>x===m));note(m,0,1);await nap(900)}
+   setPic(wholePiano());await show('One pattern, again and again.',0,'A piano has many keys, but you do not need to learn them all one by one. Look at this part.');
+   for(const [b,t] of [[24,'Here is one part of the piano. It starts on a white key, just before two black keys.'],[36,'Here is the same part again.'],[48,'And again.'],[60,'And again, all the way along.'],[72,''],[84,''],[96,'']]){setPic(wholePiano(m=>m>=b&&m<b+12));if(t)await say(t);else await nap(500)}
+   await show('Twelve keys, again and again.',400,'Each part has twelve keys. When you know those twelve keys, you know the whole piano.');
+   await show('Now you try.',300,'Now it is your turn to play.');
+   },
+   async together(){
+   q('Play a white key.',kb(48,84));centerKb(64);await say('Now we play together. Play any white key.');await findKind('white');
+   setPr('Play a black key.');await say('Now play any black key.');await findKind('black');
+   setPr('Play a low key.');centerKb(50);await say('Now play a low key. The low keys are on the left side. I have lit them for you.');await findKind('','left',true);
+   setPr('Play a high key.');centerKb(80);await say('Now play a high key. The high keys are on the right side. I have lit them for you.');await findKind('','right',true);
+   setPr('Walk along the white keys.');centerKb(64);await say('Now walk along the piano. Play each white key as it lights up, and listen to the sounds get higher.');
+   for(const m of [60,62,64,65,67,69,71,72]){hint(x=>x===m);while((await key1())!==m){}}
+   hint(()=>false);await fbSay('Well done. You went to the right, and the sounds went higher.',300)},
+   async q(rev,i){
+   const kind=rev?i%3:i%5;
+   if(kind===4||kind===2){const side=pick(['left','right']),m=side==='left'?pick([24,29,33,36,40]):pick([84,88,91,95,96]);
+     q('Low or high?','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>',ansBtns([{v:'left',t:'Left side'},{v:'right',t:'Right side'}])+againBtn);
+     const play=async()=>{note(m,0,1.4);await nap(1500)};acts.again=play;await say('Listen to this key. Is it on the left side of the piano, or on the right side?');await play();
+     let v=await tap(),ok=v===side;if(!ok){miss('1.0','low or high side');v=await secondTry(play,'That is not quite right. Low sounds are on the left side, and high sounds are on the right side. Listen once more, and try again.')}
+     markAns(side,v===side?'right':'show');setPic(wholePiano(x=>x===m));await fbSay((v===side?'That is right. ':'')+'That sound was '+SIDE[side].s+', so its key is on the '+side+' side.',500);return ok}
+   const color=pick(['white','black']),side=kind===0?'':pick(['left','right']);
+   q('Play a '+color+' key'+(side?' on the '+side+' side':'')+'.',kb(48,84));centerKb(66);
+   await say('Play a '+color+' key'+(side?' on the '+side+' side of the piano':', anywhere on the piano')+'.');return findKind(color,side)}},
  '1.1':{name:'High or low',strand:'Ear',async q(rev){
    const st=lst('1.1'),g=typeof rev==='number'?rev:rev?3:st.gap;const a=rnd(55,69),up=Math.random()<.5,b=up?a+g:a-g;
    const two=async()=>{note(a,0,.9);await nap(1000);note(b,0,1.1);await nap(1200)};
@@ -661,8 +707,8 @@ const L={
      await L['1.1'].q(12);await nap(300);
    },
    done(r){const st=lst('1.1'),g=st.gap;const pass=r>=9&&g<=3;if(r>=8&&g>3)st.gap=g===12?7:g===7?5:3;return pass}},
- '1.2':{name:'E and G',strand:'Ear',async intro(){
-   q('Meet G and E.',signs(['G','E'])+kb(48,84));centerKb(64);await show('Meet G and E.',0,'Today we will meet two notes. Their names are G and E.');
+ '1.2':{name:'Sing E and G',strand:'Ear',open:()=>lettersKnown().length===7,async intro(){
+   q('Sing G and E.',signs(['G','E'])+kb(48,84));centerKb(64);await show('Sing G and E.',0,'You can find the keys G and E. Today you will learn how they sound, and you will sing them.');
    $('#sg0').classList.add('lit');hint(m=>m%12===7);lightKey(67,900);note(67,0,1);await show('This is G.',600,'This is G. It is the key I have lit. Listen to it.');
    note(67,0,.9);await nap(1000);note(67,0,.9);await show('Now sing G with the piano.',2000,'Now sing G with the piano.');
    $('#sg0').classList.remove('lit');$('#sg1').classList.add('lit');hint(m=>m%12===4);lightKey(64,900);note(64,0,1);await show('This is E.',600,'This is E. E is lower than G, so it is to the left of G.');
@@ -682,7 +728,7 @@ const L={
    const arm=()=>{let k=0;main.querySelectorAll('.sg').forEach(s=>s.classList.remove('done'));listener=m=>{if(m%12===pcs[k]){$('#sg'+k)?.classList.add('done');k++;if(k===pcs.length){listener=null;done(true)}}else{lastMiss={k,m};listener=null;done(false)}}};
    const playTo=async k=>{for(let i=0;i<=k;i++){$('#sg'+i)?.classList.add('lit');note(SOL[pat[i]],0,.65);await nap(720);$('#sg'+i)?.classList.remove('lit')}};
    await say(vary(['Listen carefully to this little song.','Here is another little song for you to listen to.','Now listen carefully to this song.']));await play();setPr('Sing it. Then play it.');await say('Now sing it back with the key names. Then play it on the piano.');
-   main.querySelector('.fb').insertAdjacentHTML('afterend',againBtn);if(practice==='p'||(K().stage||1)===1)hint(m=>m%12===7||m%12===4);
+   main.querySelector('.fb').insertAdjacentHTML('afterend',againBtn);if(practice==='p')hint(m=>m%12===7||m%12===4);
    while(true){
      const ok=await wait(d=>{done=d;arm()});
      if(ok){await fbSay('That is right. That song was '+tuneName(pat)+'.',300);return first}
@@ -788,7 +834,6 @@ const L={
      }
    }}
 };
-/* ---------- Stage 2 lessons ---------- */
 const WK=[0,2,4,5,7,9,11];
 function diat(base,steps){let m=base;const d=steps>0?1:-1;for(let i=0;i<Math.abs(steps);i++){do{m+=d}while(!WK.includes(((m%12)+12)%12))}return m}
 const LETTER=['C','D','E','F','G','A','B'],LPC={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
@@ -797,9 +842,9 @@ const PATS2=[['G','A','G'],['G','A','E'],['E','G','A'],['A','G','E'],['G','E','A
 const MC={'t-3':{m:59,n:'B, one step down from middle C'},'t-2':{m:60,n:'middle C'},'t-1':{m:62,n:'D, one step up from middle C'},'t0':{m:64,n:'E, on the bottom line of the treble staff'},'b9':{m:59,n:'B, one step down from middle C'},'b10':{m:60,n:'middle C'},'b11':{m:62,n:'D, one step up from middle C'}};
 const box=h=>'<div style="width:100%;display:grid;justify-items:center" id="pic">'+h+'</div>';
 Object.assign(L,{
- '2.1':{name:'E, G and A',strand:'Ear',async intro(){
-   q('Meet A.',signs(['E','G','A'])+kb(48,84));centerKb(64);
-   await show('Meet A.',0,'You already know G and E. Today we will meet a new note. Its name is A.');
+ '2.1':{name:'Sing E, G and A',strand:'Ear',after:'1.2',async intro(){
+   q('Sing A.',signs(['E','G','A'])+kb(48,84));centerKb(64);
+   await show('Sing A.',0,'You can sing G and E. Today you will sing one more note. It is A.');
    $('#sg2').classList.add('lit');hint(m=>m%12===9);lightKey(69,900);note(69,0,1);await show('This is A.',600,'This is A. It is the very next white key to the right of G.');
    note(69,0,.9);await nap(1000);note(69,0,.9);await show('Now sing A with the piano.',2000,'Now sing A with the piano.');$('#sg2').classList.remove('lit');hint(()=>false);
    await show('A is a little higher than G.',0,'A is a little higher than G. Listen to G, and then to A.');
@@ -940,13 +985,27 @@ Object.assign(L,{
        await findRead(N.m,nm,N.n,'middle C',{60:0,62:1,64:2,59:-1}[N.m]);hint(()=>false)}
    }}
 });
-const STAGES={1:{name:'High and low, E and G',ear:['1.1','1.2'],kr:['1.3','1.4'],listen:'sing G–E and C–E–G–E–C with the key names'},2:{name:'C is home, and the white keys',ear:['2.1','2.2'],kr:['2.3','2.4'],listen:'sing G–A–G–E tunes with the key names, and sing back C, E or G after you play the home note'}};
-const stageOf=id=>+id.split('.')[0];
-/* ---------- Stage 3 lessons ---------- */
+/* The course, in order. Each inner list is one step: a step opens when every lesson in the step before it is passed. The ids are only labels for saved progress. */
+const COURSE=[
+ {name:'Find your way around the piano',steps:[['1.0','1.1'],['1.3'],['1.5']],listen:'show you the low side and the high side of the piano, the groups of two and three black keys, and every C'},
+ {name:'The name of every key',steps:[['2.3'],['2.5','1.2'],['2.6','2.1'],['2.8'],['2.9']],listen:'name any white or black key that you point to, and sing G–A–G–E with the key names'},
+ {name:'The home note and the first notes on the staff',steps:[['1.4','2.2'],['2.4'],['2.7','3.1'],['3.4'],['3.6']],listen:'read notes near middle C and treble G, and sing back C, D, E, G or A after you play the home note'},
+ {name:'Rhythm and tunes',steps:[['3.5','3.2'],['4.5','4.1'],['3.3']],extra:['3.7','4.7'],listen:'say the rhythm words while tapping, read a short tune, and sing the scale from C to the next C by name'},
+ {name:'Flats and scales',steps:[['4.3','4.2'],['4.6'],['4.8'],['4.4']],listen:'name each black key in two ways, and play a scale in two blocks'},
+ {name:'Chords',steps:[['5.1','5.2'],['5.4','5.5','5.3'],['5.6'],['5.7']],listen:'play and name the C, F and G chords, and tell you whether a chord sounds major or minor'},
+ {name:'Chord patterns and two hands',steps:[['6.1','6.2'],['6.4'],['6.8','6.3'],['6.5'],['6.9']],extra:['6.6','6.7'],listen:'play C, F, G, C with the left hand while you sing a song on top, and sing A, C, E'}];
+const LAST=COURSE.length,STAGES={};
+/* extra lessons need the piano, the pedal or a parent's yes, so they never hold a child back */
+const EXTRA=COURSE.flatMap(c=>c.extra||[]),STG_OF={},ORDER=[];
+COURSE.forEach((c,i)=>{for(const id of [...c.steps.flat(),...(c.extra||[])]){STG_OF[id]=i+1;ORDER.push(id)}});
+const stageOf=id=>STG_OF[id];
+/* the number a parent sees: the stage, then the place in that stage */
+const lessonNo=id=>stageOf(id)+'.'+(ORDER.filter(x=>stageOf(x)===stageOf(id)).indexOf(id)+1);
 const DEG={C:0,D:2,E:4,F:5,G:7,A:9,B:11,hC:12};
 const homeIn=async k=>{const d=60+k;chord([d-12,d,d+4,d+7],0,1.3,.55);await nap(1500);note(d,0,1.1,.6);await nap(1500)};
 const KEYNAME={0:'C',5:'F',7:'G'};
-const DOWN=s=>{const a=['A','G','F','E','D','C'];return a.slice(a.indexOf(s))};
+/* five notes on the way down: F joins in 4.1, where the child first listens for it */
+const DOWN=s=>{const a=['A','G','E','D','C'];return a.slice(a.indexOf(s))};
 const PATS3=[['C','D','E'],['E','D','C'],['C','E','G'],['G','E','C'],['C','D','E','D'],['G','A','G','E'],['E','G','A'],['C','D','C'],['A','G','E','C'],['E','D','C','D'],['G','E','D','C']];
 const PATS3A=PATS3.filter(p=>p.every(s=>['C','D','E'].includes(s)));
 const RW=()=>store.fam.rw==='dum'?{one:'dum',two:'dum-da'}:{one:'ta',two:'ta-di'};
@@ -1019,7 +1078,7 @@ Object.assign(L,{
    q('Five notes.',signs(['C','D','E','G','A']));
    await show('Five notes.',0,'You will listen for five notes: C, D, E, G and A. After the home note, I will play one of them. Guess which one it is. Then sing down from your guess to C, and check that your C matches the home note.');
    await homeIn(0);$('#sg4').classList.add('lit');note(69,0,1.1);await nap(1300);
-   await show('Sing it, then sing down.',300,'That note was A. Sing it, and then sing down through G, F, E and D, all the way to C.');
+   await show('Sing it, then sing down.',300,'That note was A. Sing it, and then sing down through G, E and D, all the way to C.');
    for(const [i,s] of [[4,'A'],[3,'G'],[2,'E'],[1,'D'],[0,'C']]){main.querySelectorAll('.sg').forEach(x=>x.classList.remove('lit'));$('#sg'+i).classList.add('lit');note(SOL[s],0,.65);await nap(720)}
    main.querySelectorAll('.sg').forEach(x=>x.classList.remove('lit'));
    await show('Guess, then sing down to check.',300,'Now there are more notes to choose from, so here is a better way to be sure. First, guess the note. Then sing down from your guess, saying the names, until you reach C. If your C matches the home note, your guess was right.');
@@ -1191,7 +1250,7 @@ Object.assign(L,{
    const mv=lst('3.6').moved,pat=pick(mv?PATS36.concat(PATS36B):PATS36);
    q('Read it.',box(nearG(pat))+kb(48,84));centerKb(65);
    await say(vary(['Read these notes. Sing them with their names, then play them.','Here is a new tune to read. Sing it first, then play it.']));
-   await singPause('Now play it.','Sing it with the names.');
+   await singPause('Now play it.','Sing it with the key names.');
    const draw=i=>setPic(nearG(pat,i));
    return echoQ('3.6',pat,['E','F','G','A','B'],{mark:draw,after:async playTo=>playTo(pat.length-1),keep:()=>false,clue:async(k,m)=>{draw(k);markMiss(m,true);await fbSay(okBefore(k)+'Look once more at the '+ORD[k]+' note. Start at the treble G line. Is the note on that line, or is it a step or a skip away? Now play the tune again from the start.');markMiss(m,false)}});
    },
@@ -1206,14 +1265,15 @@ Object.assign(L,{
    }}
 
 });
-STAGES[3]={name:'Five notes, and tunes that move',ear:['3.1','3.2'],kr:['3.4','3.6','3.5','3.3'],phases:[['3.1','3.4'],['3.2','3.6'],['3.5'],['3.3']],listen:'sing C, D, E, G and A by name after you play the home note, sing back the tunes in Sing it back, and say the rhythm words out loud while tapping'};
-function unlocked(stg){const S=STAGES[stg];if(!S.phases)return null;const ok=new Set();for(const ph of S.phases){ph.forEach(i=>ok.add(i));if(!ph.every(i=>(K().lessons[i]&&(K().lessons[i].d8||[]).length)||(K().lessons[i]&&K().lessons[i].mastered)))break}return ok}
+/* the lessons that are open in a stage */
+function unlocked(stg){const ok=new Set();for(const ph of STAGES[stg].phases){ph.forEach(i=>ok.add(i));if(!ph.every(did))break}return ok}
 /* ---------- Stages 4 to 6 ---------- */
+const numWord=n=>n<=10?NUMW[n]:n<20?['eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'][n-11]:['twenty','thirty','forty'][Math.min(2,Math.floor(n/10)-2)]+(n%10?'-'+NUMW[n%10]:'');
 const NUMW=['zero','one','two','three','four','five','six','seven','eight','nine','ten'];
 const qLine=id=>{const n=L[id].n||10;return L[id].unit==='loop'?'You will play it '+NUMW[n]+' times.':L[id].unit==='tune'?'There are '+NUMW[n]+' tunes to read.':'There are '+NUMW[n]+' questions.'};
 const qCount=id=>{const n=L[id].n||10;return L[id].unit==='loop'?NUMW[n]+' rounds':L[id].unit==='tune'?NUMW[n]+' tunes':NUMW[n]+' questions'};
 const ALL7=['C','D','E','F','G','A','B'];
-const LEAN={B:'B leans up to the next C.',F:'F leans down to E.'};
+const LEAN={B:'B leans higher, to the next C.',F:'F leans lower, to E.'};
 /* a chord is the keys pressed for it, plus any key the child kept down from the last chord. Each letter counts once. */
 function collect(n,want){return wait(d=>{const fresh=[];let t=0;
   const add=(a,m)=>{if(!a.some(x=>x%12===m%12))a.push(m);return a};
@@ -1257,14 +1317,14 @@ async function sharpFlat(w,k,label,pc,together){let tries=0;const rule=(k==='sha
 const TP=p=>diat(64,p),BP=p=>diat(43,p);
 const TUNES45=[[0,1,2,3,4,3,2],[4,3,2,1,0,1,0],[0,2,4,2,0,1,0],[2,2,3,4,4,3,2],[4,4,3,2,1,1,0],[0,1,2,0,2,3,4],[2,1,0,1,2,2,2],[4,2,3,1,2,1,0],[0,0,1,2,1,1,0],[2,3,4,3,2,1,0]];
 Object.assign(L,{
- '4.1':{name:'F and B',strand:'Ear',async intro(){
+ '4.1':{name:'Listen for F and B',strand:'Ear',async intro(){
    q('Listen for F and B.',signs([...ALL7,'hC'])+kb(48,84));centerKb(65);
    await show('Listen for F and B.',0,'You can hear five notes. Today we listen for the last two white keys: F and B. They are called leaning notes, because they want to move to the note next to them.');
-   $('#sg3').classList.add('lit');note(65,0,1);await show('This is F.',300,'This is F. It is just above E.');
-   note(65,0,.8);await nap(900);note(64,0,1);await show('F leans down to E.',800,'F leans down to E. Listen to F, and then to E.');$('#sg3').classList.remove('lit');
-   $('#sg6').classList.add('lit');note(71,0,1);await show('This is B.',300,'This is B. It is just above A.');
+   $('#sg3').classList.add('lit');note(65,0,1);await show('This is F.',300,'This is F. It is the white key just to the right of E.');
+   note(65,0,.8);await nap(900);note(64,0,1);await show('F leans lower, to E.',800,'F leans lower, to E. Listen to F, and then to E.');$('#sg3').classList.remove('lit');
+   $('#sg6').classList.add('lit');note(71,0,1);await show('This is B.',300,'This is B. It is the white key just to the right of A.');
    $('#sg6').classList.remove('lit');$('#sg7').classList.add('lit');note(72,0,1);await show('The next C.',500,'After B, we reach the next C. It is the home note again, higher up.');$('#sg7').classList.remove('lit');
-   $('#sg6').classList.add('lit');note(71,0,.8);await nap(900);$('#sg6').classList.remove('lit');$('#sg7').classList.add('lit');note(72,0,1);await show('B leans up to the next C.',800,'B leans up to the next C. Listen to B, and then to C.');$('#sg7').classList.remove('lit');
+   $('#sg6').classList.add('lit');note(71,0,.8);await nap(900);$('#sg6').classList.remove('lit');$('#sg7').classList.add('lit');note(72,0,1);await show('B leans higher, to the next C.',800,'B leans higher, to the next C. Listen to B, and then to C.');$('#sg7').classList.remove('lit');
    hint(m=>m===65||m===71);await show('Here are F and B.',600,'Here are F and B on the piano. I have lit them for you.');hint(()=>false);
    await show('A scale.',0,'When we play the notes in order, step by step, from C up to the next C, we call it a scale. Here are all seven: C, D, E, F, G, A, B, and then C again.');
    for(let i=0;i<8;i++){const x=[...ALL7,'hC'][i];$('#sg'+i).classList.add('lit');lightKey(SOL[x],500);note(SOL[x],0,.55);await nap(620);$('#sg'+i).classList.remove('lit')}await nap(500);
@@ -1291,12 +1351,12 @@ Object.assign(L,{
      for(const [i,x,pc] of [[1,'F',5],[2,'B',11]]){$('#sg'+i).classList.add('lit');hint(m=>m%12===pc);setPr('Find '+x+'.');
        await say((i===1?'Now we play together. ':'')+'Find '+x+'. I have lit it for you. Play it, and sing its name.');await findKey(pc,x,null,O(x));$('#sg'+i).classList.remove('lit')}
      hint(()=>false);
-     await say('Now play the notes as they lean. F leans down to E.');await echoTogether(['F','E'],ALL7,true);
-     await say('B leans up to the next C.');await echoTogether(['B','hC'],ALL7,false);
+     await say('Now play the notes as they lean. F leans lower, to E.');await echoTogether(['F','E'],ALL7,true);
+     await say('B leans higher, to the next C.');await echoTogether(['B','hC'],ALL7,false);
      q('Listen with me.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>','<div class="answers" style="align-items:flex-end;gap:8px">'+ALL7.map(x=>'<button class="ans" data-v="'+x+'" style="min-width:min(12vw,104px);min-height:110px;padding:8px;margin-bottom:'+Math.round(LIFT[x]*.45)+'px"><span class="ltr">'+x+'</span></button>').join('')+'</div>');
      await say('Now we listen to one together. Here is the home note, and then one more note.');await homeIn(0);note(71,0,1.2);await nap(1300);
      await say('Sing that note back. It sounds as if it wants to move. Listen to where it goes.');note(71,0,.8);note(72,.85,1.1);await nap(2100);
-     markAns('B','show');await fbSay('It leaned up to the next C. B is the note that leans up to C, so that note was B. Tap B.');
+     markAns('B','show');await fbSay('It leaned higher, to the next C. B is the note that leans to C, so that note was B. Tap B.');
      while(true){const v=await tap();if(v==='B'){markAns('B','right');await fbSay('That is right. That note was B.',300);break}await fbSay('That is '+v+'. B is the one I have marked. Tap it.')}
      await say('Now you try two on your own.');await L['4.1'].q();await L['4.1'].q();
    }},
@@ -1412,8 +1472,8 @@ Object.assign(L,{
    await fbSay(slips===0?'You read that well, with no slips at all.':ok?'You read that well, with just one slip.':'There were a few slips, but you kept going to the end, and that is what matters.',300);
    if(bad){await fixSlip(ms,bad,draw,'the '+ORD[bad.k]+' note');
      if(!ok){await fbSay('Now listen to how the whole tune goes.');for(let i=0;i<ms.length;i++){setPic(draw(i));note(ms[i],0,i===ms.length-1?1.1:.5);await nap(i===ms.length-1?1200:620)}}}
-   if(!slips&&STG()===4&&idx===3){await say('You read every note. Now listen to how it sounds with a steady beat.');for(let i=0;i<4;i++)click(i*.75,i===0);await nap(3000);for(let i=0;i<8;i++){click(0,i%4===0);if(i<ms.length){setPic(draw(i));note(ms[i],0,i===6?1.4:.65)}await nap(750)}}
-   if(!slips&&STG()>=5&&real()&&(idx===3||rev))await steadyTune(ms,draw);
+   if(!slips&&STG()<6&&idx===3){await say('You read every note. Now listen to how it sounds with a steady beat.');for(let i=0;i<4;i++)click(i*.75,i===0);await nap(3000);for(let i=0;i<8;i++){click(0,i%4===0);if(i<ms.length){setPic(draw(i));note(ms[i],0,i===6?1.4:.65)}await nap(750)}}
+   if(!slips&&STG()>=6&&real()&&(idx===3||rev))await steadyTune(ms,draw);
    return ok},
    done(r){return r>=4},
    async together(){
@@ -1692,9 +1752,6 @@ function gstaff(treb,bass,o){
 }
 const C61=['The C chord is C, E and G.','For the F chord, keep C, and move the top two fingers up to F and A.','For the G chord, move every finger down, to B, D and G.','The C chord is C, E and G.'];
 const C65=['The A minor chord is A, C and E.','For D minor, keep A, and move the top two fingers up to D and F.','For E major, move every finger down, to G sharp, B and E.','The A minor chord is A, C and E.'];
-STAGES[4]={name:'The full scale and the whole staff',ear:['4.1','4.2'],kr:['4.3','4.5','4.4'],phases:[['4.1','4.3','4.5'],['4.2','4.4']],listen:'sing the whole scale, C to the next C, by name, and show you how B leans up to C and F leans down to E'};
-STAGES[5]={name:'Chords',ear:['5.2','5.3'],kr:['5.1','5.4'],phases:[['5.1','5.2'],['5.4','5.3']],listen:'play and name the C, F and G chords, and tell you whether a chord sounds major or minor'};
-STAGES[6]={name:'Chord patterns and two hands',ear:['6.2','6.3'],kr:['6.1','6.4'],phases:[['6.1','6.2'],['6.4'],['6.3']],listen:'play C, F, G, C with the left hand while you sing a song on top, and sing A, C, E'};
 Object.assign(L,{
  '5.5':{name:'Make it minor',strand:'Keys',async intro(){
    q('Make it minor.',kb(48,84));centerKb(64);
@@ -1726,7 +1783,7 @@ Object.assign(L,{
    q('Four darker chords.',kb(36,72));centerKb(48);
    await show('Four darker chords.',0,'You heard these chords in the darker home game. They are for music whose home is A: A minor, D minor, E major, and back to A minor. Just like C, F, G, C, your left-hand fingers barely move.');
    hint(x=>P[0].includes(x));await show('Pinky, middle, thumb.',600,withNum('For A minor, put your little finger on the A just below bass C, your middle finger on bass C, and your thumb on E.'));
-   for(let i=0;i<4;i++){hint(x=>P[i].includes(x));chord(P[i],0,1.5);await show(N[i]+'.',900,i===0?'The A minor chord is A, C and E.':i===1?'For D minor, keep A, and move the top two fingers up to D and F.':i===2?'For E major, move every finger down, to G sharp, B and E. This one is a major chord, and it sounds brighter. We use it because G sharp leans up to A, just like B leans up to C. It pulls the music home.':'And now we go home to A minor.');if(i===2){hint(x=>x===44||x===45);note(44,0,.8);note(45,.9,1);await nap(2000)}}
+   for(let i=0;i<4;i++){hint(x=>P[i].includes(x));chord(P[i],0,1.5);await show(N[i]+'.',900,i===0?'The A minor chord is A, C and E.':i===1?'For D minor, keep A, and move the top two fingers up to D and F.':i===2?'For E major, move every finger down, to G sharp, B and E. This one is a major chord, and it sounds brighter. We use it because G sharp leans higher, to A, just like B leans to the next C. It pulls the music home.':'And now we go home to A minor.');if(i===2){hint(x=>x===44||x===45);note(44,0,.8);note(45,.9,1);await nap(2000)}}
    hint(()=>false);await show('Now you try.',300,'Now it is your turn. The keys will light up to help you.');await L['6.5'].q(true);
    },
    async q(help){
@@ -1857,7 +1914,6 @@ async function bothAt(l,r){
   await fbSay('Those are the right notes. We will practise playing them together again soon.',300);return false}
 async function fixApart(tb,bb,b){const l=BP(bb[b]),r=TP(tb[b][0]);setPic(gstaff(tb,bb,{k:b*4,four:1}));hint(x=>x===l||x===r);
   await fbSay('At the start of the '+ORD[b]+' bar, one hand came before the other. Those two notes are lined up, so they go together. Press them at the same moment.');await bothAt(l,r);hint(()=>false)}
-STAGES[3].kr.push('3.7');STAGES[6].kr.push('6.6','6.7');
 /* ---------- every key on the keyboard: learn the pattern, drill the names, test them ---------- */
 const BK={1:['C sharp','D flat'],3:['D sharp','E flat'],6:['F sharp','G flat'],8:['G sharp','A flat'],10:['A sharp','B flat']},WPC=[0,2,4,5,7,9,11],BPC=[1,3,6,8,10];
 const SHARPS=BPC.map(p=>BK[p][0]),FLATS=BPC.map(p=>BK[p][1]);
@@ -2009,7 +2065,7 @@ const octs=(pc,lo,hi)=>{const a=[];for(let m=lo;m<=hi;m++)if(m%12===pc)a.push(m)
 Object.assign(L,{
  '2.8':{name:'Octaves',strand:'Keys',after:'2.5',open:openKeys,async intro(){
    q('The same keys, again and again.',kb(21,108));centerKb(60);
-   await show('The same keys, again and again.',0,'You know the keyboard pattern. After B, the letters start again at C. Let’s count the white keys from one C to the next C. Count with me.');
+   await show('The same keys, again and again.',0,'Remember that the same twelve keys come again and again along the piano. After B, the letters start again at C. Let’s count the white keys from one C to the next C. Count with me.');
    const run=whiteRun(60,72);for(let i=0;i<8;i++){hint(x=>run.slice(0,i+1).includes(x));note(run[i],0,.5);setPr(String(i+1));await say(NUMW[i+1][0].toUpperCase()+NUMW[i+1].slice(1)+'.')}
    await show('An octave is eight white keys.',400,'We counted eight white keys. From one C to the next C is called an octave. An octave always goes from a key to the next key with the same name.');
    hint(x=>x===60||x===72);note(60,0,1);await nap(1100);note(72,0,1);await nap(1100);note(60,0,1.6);note(72,0,1.6);await nap(1700);await show('The same note, only higher.',400,'Listen to these two Cs. They sound like the same note, but one is higher.');
@@ -2314,7 +2370,6 @@ async function lookUp(){pic={def:'flag',move:true,all:true};
     run++;if(a==='end')return;
     if(a[0]==='k')k=+a.slice(1);if(a[0]==='v'){v=a.slice(1);if(v[0]==='s')inv=0}if(a[0]==='i')inv=+a.slice(1);if(a[0]==='l')lab=a.slice(1);if(a[0]==='z')setStyle(a.slice(1))}
 }
-STAGES[2].kr.push('2.5','2.6','2.8','2.9');STAGES[4].kr.push('4.6','4.8');STAGES[5].kr.push('5.7');STAGES[6].kr.push('6.9');STAGES[5].kr.push('5.6');
 /* ---------- pictures of how to sit and how to hold the hands ---------- */
 /* a limb: an outlined, rounded line through the given points */
 const limb=(d,w,fill)=>'<path d="'+d+'" fill="none" stroke="var(--ink)" stroke-width="'+(w+5)+'" stroke-linecap="round" stroke-linejoin="round"/><path d="'+d+'" fill="none" stroke="'+fill+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"/>';
@@ -2496,7 +2551,7 @@ async function leftJob(){
   if(st<2||!seenIntro('2.7')){hint(x=>x===low);setPr('Play it on each click.');await say('Put your left little finger on the lit key. Play it four times, once on each click. Listen for four clicks first.');const t=[];listener=m=>{if(m===low)t.push(performance.now())};
     try{for(let i=0;i<8;i++){click(0,i%4===0);if(i===3)t.length=0;await nap(BEAT)}}finally{listener=null}hint(()=>false);
     await fbSay(t.length===4?'That is right. You played the low note four times.':'Listen to four steady low notes, one on each click.',200);if(t.length!==4)for(let i=0;i<4;i++){note(low,0,.4);await nap(BEAT)}return}
-  const set=LJOBS[Math.min(6,st)],n=Object.values(K().days).filter(x=>x.l).length,pat=set[n%set.length],ms=pat.map(f=>keyOf('left',f)),words=pat.map(f=>NUMW[f]);
+  const set=LJOBS[[2,2,2,2,3,4,5,6][st]||6],n=Object.values(K().days).filter(x=>x.l).length,pat=set[n%set.length],ms=pat.map(f=>keyOf('left',f)),words=pat.map(f=>NUMW[f]);
   for(let r=0;r<2;r++){setPr('Left hand: '+pat.join(' '));setPic(hand('left',pat[0],true));
     await say(r?'Now play it once more with no lights. The fingers are '+listAnd(words)+'.':'Now a little drill for your left hand. The fingers are '+listAnd(words)+'. Follow the lit keys.');
     for(let k=0;k<ms.length;k++){setPic(hand('left',pat[k],true));hint(r?()=>false:x=>x===ms[k]);while(true){const m=await key1();if(m===ms[k])break;const g=fingerOf('left',m);await fbSay('You played '+keyName(m)+(g?', which is finger '+NUMW[g]:'')+'. We want finger '+NUMW[pat[k]]+'.');setFb('');hint(x=>x===ms[k])}}
@@ -2504,16 +2559,14 @@ async function leftJob(){
   await fbSay('Well done. Your left hand is getting stronger.',300)}
 
 /* ---------- one reason for each lesson, said on its card ---------- */
-const WHY={'1.1':'This lesson helps your ears tell notes apart.','1.2':'G and E start many songs, so they are the first notes to sing.','1.3':'The black keys are your map, so you can always find C.','1.4':'Lines and spaces are how music is written down.','1.5':'Finger numbers help your hands know which finger to use.',
-'2.1':'When you know E, G and A, you can sing more songs.','2.2':'This lesson helps you hear how far a note is from the home note.','2.3':'When you know the letter names, we can talk about any key.','2.4':'Middle C is where reading music begins.','2.5':'When you know the pattern, you can find any key on the piano.','2.6':'This lesson helps you find any key quickly, low or high.','2.8':'When you know one octave, you know the whole piano.','4.8':'With two blocks, you can remember every major scale.','5.7':'When you know the chords in a key, you can find the chords in a song.','6.9':'When you turn a chord over, your hand moves less from chord to chord.','2.9':'When you know all twelve keys, you can name any key on the piano.','5.6':'When you can name a chord by looking, you can play it anywhere.','2.7':'When each finger has its own key, you can play without looking for every note.',
+const WHY={'1.0':'When you know your way around the piano, everything else is easier.','1.1':'This lesson helps your ears tell notes apart.','1.2':'You know where G and E are. Now you will learn how they sound.','1.3':'The black keys are your map, so you can always find C.','1.4':'Lines and spaces are how music is written down.','1.5':'Finger numbers help your hands know which finger to use.',
+'2.1':'With three notes, you can sing more songs.','2.2':'This lesson helps you hear how far a note is from the home note.','2.3':'When you know the letter names, we can talk about any key.','2.4':'Middle C is where reading music begins.','2.5':'When you know the pattern, you can find any key on the piano.','2.6':'This lesson helps you find any key quickly, low or high.','2.8':'When you know one octave, you know the whole piano.','4.8':'With two blocks, you can remember every major scale.','5.7':'When you know the chords in a key, you can find the chords in a song.','6.9':'When you turn a chord over, your hand moves less from chord to chord.','2.9':'When you know all twelve keys, you can name any key on the piano.','5.6':'When you can name a chord by looking, you can play it anywhere.','2.7':'When each finger has its own key, you can play without looking for every note.',
 '3.1':'With D, you can sing tunes that move step by step.','3.2':'If you can sing a tune, you can play it.','3.3':'This lesson shows that a song can be played higher or lower, and still be the same song.','3.4':'Landmarks help you read a note quickly.','3.5':'Rhythm tells you when to play.','3.6':'When you know one note, you can read the notes around it.','3.7':'Loud and soft make music sound alive.',
 '4.1':'With F and B, you know every note of the scale.','4.2':'This lesson helps you play a tune that you have only heard.','4.3':'Every black key has two names, and musicians use both.','4.4':'More landmarks help you read high notes and low notes.','4.5':'Now you can play music that you have never heard before.','4.6':'This lesson helps you name every key on the piano.','4.7':'This lesson lets your hand play a whole scale smoothly.',
 '5.1':'Chords are notes played together. They can sit under a tune and make it sound full.','5.2':'This lesson helps you hear the mood of a chord.','5.3':'This lesson helps you hear when music wants to rest.','5.4':'Now you can read three notes at once.','5.5':'One small move can change the mood of a chord.',
 '6.1':'Many songs use these chords.','6.2':'This lesson helps you hear the chords inside a song.','6.3':'Some songs rest on A, and they sound darker.','6.4':'Pianists use both hands, one after the other and together.','6.5':'Now you can play music with a darker home.','6.6':'Now both hands can start together.','6.7':'The pedal lets notes ring after you let go.','6.8':'When two chords keep going, you can play under a song.'};
 /* ---------- the path: a picture of the lessons, in order ---------- */
-STAGES[1].kr=['1.3','1.5','1.4'];STAGES[1].phases=[['1.1','1.3','1.5'],['1.2','1.4']];
-STAGES[2].phases=[['2.1','2.3'],['2.2','2.4'],['2.5','2.6','2.7'],['2.8','2.9']];STAGES[2].kr.push('2.7');
-STAGES[4].kr.push('4.7');STAGES[6].kr.push('6.8');
+COURSE.forEach((c,i)=>{const ids=[...c.steps.flat(),...(c.extra||[])];STAGES[i+1]={name:c.name,phases:c.steps,listen:c.listen,ear:ids.filter(x=>L[x].strand==='Ear'),kr:ids.filter(x=>L[x].strand!=='Ear')}});
 const pathOf=n=>{const S=STAGES[n],a=S.phases.flat();return [...a,...[...S.ear,...S.kr].filter(i=>!a.includes(i)&&(ready(i)||did(i)))]};
 const PICON={Ear:'<path d="M-6 6q-3-17 7-18 9 0 8 9-1 5-5 7-4 2-3 6 0 4-4 4" fill="none" stroke-width="3" stroke-linecap="round"/>',Keys:'<path d="M-12-9h24v19h-24zM-4-9v19M4-9v19" fill="none" stroke-width="2.6"/>',Reading:'<path d="M-13-6h26M-13 1h26M-13 8h26" fill="none" stroke-width="2.4"/><ellipse cx="2" cy="1" rx="5" ry="4" stroke="none" class="f"/>'};
 function pathSvg(n,now){const ids=pathOf(n),per=6,rows=Math.ceil(ids.length/per),X=i=>{const r=Math.floor(i/per),c=i%per;return 60+(r%2?per-1-c:c)*116},Y=i=>52+Math.floor(i/per)*96;
@@ -2521,12 +2574,19 @@ function pathSvg(n,now){const ids=pathOf(n),per=6,rows=Math.ceil(ids.length/per)
   ids.forEach((id,i)=>{const ok=did(id),cur=now.includes(id),col=ok?'#fff':cur?'var(--lead)':'var(--mute)';
     h+='<g transform="translate('+X(i)+' '+Y(i)+')"><circle r="'+(cur?36:30)+'" fill="'+(ok?'var(--lead)':'var(--bg)')+'" stroke="'+(cur||ok?'var(--lead)':'var(--line)')+'" stroke-width="'+(cur?6:3)+'"/><g stroke="'+col+'" fill="'+col+'">'+(ok?'<path d="M-12 1l8 9 16-19" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>':PICON[L[id].strand]||PICON.Keys)+'</g></g>'});
   return h+'</svg>'}
-const stagesSvg=()=>'<svg viewBox="0 0 700 70" style="width:100%;max-width:560px" role="img" aria-label="six stages"><path d="M50 35H650" stroke="var(--line)" stroke-width="8"/>'+[1,2,3,4,5,6].map((n,i)=>{const c=STG();return '<circle cx="'+(50+i*120)+'" cy="35" r="'+(n===c?28:22)+'" fill="'+(n<c?'var(--lead)':'var(--bg)')+'" stroke="'+(n<=c?'var(--lead)':'var(--line)')+'" stroke-width="'+(n===c?6:3)+'"/><text x="'+(50+i*120)+'" y="43" text-anchor="middle" style="font:700 24px Andika,sans-serif;fill:'+(n<c?'#fff':n===c?'var(--lead)':'var(--mute)')+'">'+n+'</text>'}).join('')+'</svg>';
-const owedNow=()=>['1.5','2.5','2.6','2.8','2.9','2.7','4.6','4.8','5.6','5.7'].find(i=>stageOf(i)<STG()&&!did(i)&&(!L[i].after||did(L[i].after))&&(!L[i].open||L[i].open()));
+const stagesSvg=()=>'<svg viewBox="0 0 700 70" style="width:100%;max-width:560px" role="img" aria-label="seven stages"><path d="M40 35H640" stroke="var(--line)" stroke-width="8"/>'+COURSE.map((_,i)=>{const n=i+1,c=STG();return '<circle cx="'+(40+i*100)+'" cy="35" r="'+(n===c?28:22)+'" fill="'+(n<c?'var(--lead)':'var(--bg)')+'" stroke="'+(n<=c?'var(--lead)':'var(--line)')+'" stroke-width="'+(n===c?6:3)+'"/><text x="'+(40+i*100)+'" y="43" text-anchor="middle" style="font:700 24px Andika,sans-serif;fill:'+(n<c?'#fff':n===c?'var(--lead)':'var(--mute)')+'">'+n+'</text>'}).join('')+'</svg>';
+const canOpen=i=>ready(i)&&(!L[i].open||L[i].open())&&(!L[i].after||did(L[i].after))&&(i!=='6.5'||seenIntro('6.3'))&&(i!=='2.4'||seenIntro('2.3')||(K().lessons['2.3']&&K().lessons['2.3'].group===2));
+/* a lesson from an earlier stage that is not passed yet comes first, so that nothing is skipped */
+const owedNow=ear=>ORDER.find(i=>stageOf(i)<STG()&&(L[i].strand==='Ear')===ear&&!EXTRA.includes(i)&&!did(i)&&canOpen(i));
+/* the next stage opens by itself when every lesson in this one is mastered */
+const stageDone=n=>STAGES[n].phases.flat().every(i=>K().lessons[i]&&K().lessons[i].mastered);
+function moveOn(){let up=false;while(STG()<LAST&&stageDone(STG())){K().stage=STG()+1;up=true}if(up)touch('kids/'+kid);return up}
 /* today's ear lesson and today's keys or reading lesson */
 function todays(){
-  const S=STAGES[STG()],U=unlocked(STG()),fit=a=>a.filter(i=>(!U||U.has(i)||(L[i].after&&did(L[i].after)))&&ready(i)&&(!L[i].open||L[i].open())&&(!L[i].after||did(L[i].after))&&(i!=='6.5'||seenIntro('6.3'))&&(i!=='2.4'||seenIntro('2.3')||(K().lessons['2.3']&&K().lessons['2.3'].group===2)));
-  return {ear:pickLesson(fit(S.ear)),kr:owedNow()||pickLesson(fit(S.kr))}}
+  const S=STAGES[STG()],U=unlocked(STG()),fit=a=>a.filter(i=>(U.has(i)||(EXTRA.includes(i)&&did(L[i].after)))&&canOpen(i)),ears=fit(S.ear);
+  /* when no new listening lesson is open yet, an older one comes back */
+  const old=()=>dueList([]).find(i=>L[i].strand==='Ear')||'1.1';
+  return {kr:owedNow(false)||pickLesson(fit(S.kr)),ear:owedNow(true)||(ears.length?pickLesson(ears):old())}}
 async function showPath(){
   const t=todays(),ids=pathOf(STG()),n=ids.filter(did).length;
   main.innerHTML='<div class="scr"><h1>Your path</h1>'+stagesSvg()+'<div id="pic" style="width:100%;display:grid;justify-items:center">'+pathSvg(STG(),[t.ear,t.kr])+'</div><button class="big" data-v="go">Today’s lesson</button><button class="again" data-v="back">Back</button></div>';
@@ -2539,13 +2599,11 @@ async function checkDone(id,was,r){if(did(id)&&!was){const t=todays();main.inner
 
 /* ---------- older lessons come back: after two days, then four, eight, sixteen and thirty-two ---------- */
 const dayGap=d=>Math.round((new Date(today()+'T12:00')-new Date(d+'T12:00'))/864e5);
-function dueList(skip){return Object.keys(L).filter(i=>did(i)&&ready(i)&&!skip.includes(i)&&!['6.7','1.3','2.6','4.6'].includes(i)).map(i=>{const st=K().lessons[i],last=(st.rv&&st.rv.d)||Object.keys(st.log||{}).sort().pop()||st.first||daysAgo(2),iv=(st.rv&&st.rv.iv)||2;return [i,dayGap(last)/iv]}).sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
+function dueList(skip){return Object.keys(L).filter(i=>did(i)&&ready(i)&&!skip.includes(i)&&!['1.0','6.7','1.3','2.6','4.6'].includes(i)).map(i=>{const st=K().lessons[i],last=(st.rv&&st.rv.d)||Object.keys(st.log||{}).sort().pop()||st.first||daysAgo(2),iv=(st.rv&&st.rv.iv)||2;return [i,dayGap(last)/iv]}).sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
 function reviewed(id,ok){const st=lst(id),iv=(st.rv&&st.rv.iv)||2;st.rv={d:today(),iv:ok?Math.min(32,iv*2):2}}
 /* lessons that need the real piano, or the pedal, join in only when it is there */
 const ready=id=>{const D=L[id];if(D.needs==='thumb')return ['first','full'].includes(store.fam.thumb);return !D.needs||(real()&&(D.needs!=='pedal'||store.fam.pedal==='yes'))};
 const did=id=>{const x=K().lessons[id];return !!(x&&((x.d8||[]).length||x.mastered))};
-STAGES[5].kr.push('5.5');STAGES[5].phases[1].push('5.5');
-STAGES[6].kr.push('6.5');STAGES[6].phases[2].push('6.5');
 async function everyC(){
   const need=midiState==='connected'?(store.fam.keys==88?8:store.fam.keys==49?5:6):4;
   q('Play every C, from left to right.','<div class="found">'+'<b></b>'.repeat(need)+'</div>'+kb(48,84));centerKb(48);
@@ -2556,7 +2614,7 @@ async function everyC(){
     if((last!==undefined&&m-last>12)||(midiState!=='connected'&&last===undefined&&m!==48)){skip=true;found=[];main.querySelectorAll('.found b').forEach(b=>b.classList.remove('f'));setFb('You missed one. Start again from the far left.');return}
     found.push(m);setFb('');main.querySelectorAll('.found b')[found.length-1]?.classList.add('f');if(found.length>=need){clearTimeout(cap);listener=null;d(true)}}});
   const secs=start?Math.round((performance.now()-start)/1000):99;lst('1.3').lastRun=res?secs:99;
-  if(res){await fbSay('You found every C in '+secs+' seconds.',600);return true}
+  if(res){await fbSay('You found every C in '+numWord(secs)+(secs===1?' second.':' seconds.'),600);return true}
   miss('1.3','every C in time');hint(m=>m%12===0);await fbSay('Here are all the Cs. We will try again next time.',800);return false;
 }
 async function round(id,n=L[id].n||10){
@@ -2573,7 +2631,7 @@ async function round(id,n=L[id].n||10){
 
 /* ---------- Song time: short excerpts of songs the children know (played from written notes) ---------- */
 const SONGS=[
- {id:'hb',title:'Happy Birthday',short:'Happy Birthday',bpm:100,mel:[[67,.75],[67,.25],[69,1],[67,1],[72,1],[71,2],[67,.75],[67,.25],[69,1],[67,1],[74,1],[72,2]],sol:['G','G','A','G','hC','B','G','G','A','G','D','hC'],solStage:2,sure:true},
+ {id:'hb',title:'Happy Birthday',short:'Happy Birthday',bpm:100,mel:[[67,.75],[67,.25],[69,1],[67,1],[72,1],[71,2],[67,.75],[67,.25],[69,1],[67,1],[74,1],[72,2]],sol:['G','G','A','G','hC','B','G','G','A','G','D','hC'],solStage:3,sure:true},
  {id:'clocks',title:'Clocks',short:'Clocks',bpm:130,mel:[[75,.5],[70,.5],[67,.5],[75,.5],[70,.5],[67,.5],[75,.5],[70,.5],[73,.5],[70,.5],[65,.5],[73,.5],[70,.5],[65,.5],[73,.5],[70,.5]],play:3},
  {id:'aoal',v:3,src:'MuseScore community score by brandwoodmusic (musescore.com/user/29468156/scores/5834587), bar 10',title:'Adventure of a Lifetime',short:'Adventure',bpm:112,mel:[[79,.25],[76,.25],[81,.25],[76,.25],[74,.25],[76,.25],[74,.25],[72,.25],[69,.25],[67,.25],[69,.5],[71,.25],[67,.25],[0,.5]],play:8},
  {id:'king',v:3,src:'MuseScore community score by Megan Schnizlein (musescore.com/user/10592681/scores/5505402), bars 1-5; matches noobnotes.net',title:'I Just Can’t Wait to Be King',short:'Be King',bpm:180,mel:[[60,1],[60,1],[60,1],[62,1],[65,1],[69,1],[67,1],[65,1],[0,1],[62,1],[65,1],[65,1],[67,1],[65,2]],play:8},
@@ -2598,7 +2656,7 @@ async function songTime(){
   if(opts.length>1){const v=await tap(),right=v===sg.id;main.querySelector('[data-v="'+sg.id+'"]')?.classList.add(right?'right':'show');await fbSay(right?'That is right. That song was '+sg.title+'.':'That song was '+sg.title+'. Listen to it again.',300);if(!right)await playSong(sg)}
   else await fbSay('That song was '+sg.title+'.',300);
   const stg=K().stage||1;
-  if(sg.sol&&stg>=(sg.solStage||9)){const nS=stg>=4?6:4;q('Sing it with the key names.',signs(sg.sol.slice(0,nS)));await say('In this song, the home note is C. '+(nS===4?'You know the first four notes of this tune.':'You know the notes at the start of this tune.')+' Sing them with the key names.');
+  if(sg.sol&&stg>=(sg.solStage||9)){const nS=6;q('Sing it with the key names.',signs(sg.sol.slice(0,nS)));await say('In this song, the home note is C. '+'You know the notes at the start of this tune.'+' Sing them with the key names.');
     await playSong({...sg,mel:sg.mel.slice(0,nS)},i=>{main.querySelectorAll('.sg').forEach(x=>x.classList.remove('lit'));$('#sg'+i)?.classList.add('lit')});main.querySelectorAll('.sg').forEach(x=>x.classList.remove('lit'))}
   if(sg.mel&&sg.play!==0){const part=sg.mel.map(x=>x[0]).filter(Boolean).slice(0,sg.play||6),n=part.length,lo=Math.min(...part)-5,hi=Math.max(...part)+5;
     q('Play it with the lit keys.',kb(Math.max(36,lo-lo%12),Math.min(96,hi+(11-hi%12))));centerKb(part[0]);
@@ -2636,9 +2694,10 @@ function recCard(pk,list){return '<h2>Recordings</h2><p class="small">The last 1
 function dayRec(){const D=K().days,d=today();return D[d]||(D[d]={l:0,m:0,c:0})}
 function pickLesson(ids){const open=ids.filter(i=>!(K().lessons[i]&&K().lessons[i].mastered)),pool=open.length?open:ids;const n=Object.values(K().days).filter(x=>x.l).length;return pool[n%pool.length]}
 const lvTag=st=>[st.group||1,st.lvl||1,!!st.rest,!!st.moved].join();
-async function partCard(i,title,line,id){
+let partN=0;
+async function partCard(i,title,line,id){if(i)i=partN=i===1?1:partN+1;
   const D=id&&L[id],hasT=D&&D.together;
-  main.innerHTML='<div class="scr"><div class="part">'+(i?'<div class="n">Part '+i+' of 5</div>':'')+'<h1>'+esc(title)+'</h1><p class="sub">'+(D&&WHY[id]?esc(WHY[id])+'<br>':'')+esc(line)+'</p><div class="row"><button class="big" data-v="go">Begin</button>'+(D&&D.intro?'<button class="big alt" data-v="show">Show me how</button>':'')+(hasT?'<button class="big alt" data-v="together">Practise with me</button>':'')+'</div></div></div>';
+  main.innerHTML='<div class="scr"><div class="part">'+(i?'<div class="n">Part '+i+'</div>':'')+'<h1>'+esc(title)+'</h1><p class="sub">'+(D&&WHY[id]?esc(WHY[id])+'<br>':'')+esc(line)+'</p><div class="row"><button class="big" data-v="go">Begin</button>'+(D&&D.intro?'<button class="big alt" data-v="show">Show me how</button>':'')+(hasT?'<button class="big alt" data-v="together">Practise with me</button>':'')+'</div></div></div>';
   const tp=tap();say((i?'Part '+['','one','two','three','four','five'][i]+' is called ':'This game is called ')+title+(/[?!]$/.test(title)?' ':'. ')+(D&&WHY[id]&&(lst(id).intros||0)<3?WHY[id]+' ':'')+line+" Press begin when you're ready.").catch(()=>{});const v=await tp;hush();audio();
   if(!D)return;
   const st=lst(id);let ran=false;
@@ -2655,40 +2714,44 @@ async function mirror(){
   const announce=()=>{const h=heldList(),ms=h.length?h:(last!==null?[last]:[]);if(!ms.length)return;
     if(ms.length>=3){const c=chordOf(ms);const rn=c?(c.r===8&&c.q==='minor'?'G sharp':c.r===1&&c.q==='major'?'D flat':NOTE_NAME(c.r)):'';out(c&&chordNamesKnown()?'That is '+rn+' '+c.q+'. Its notes are '+ms.map(keyName).join(', ')+'.':c?'Those three keys together make a chord.':'You played '+(NUMW[ms.length]||ms.length)+' keys together.');return}
     if(ms.length===2){out('You played two keys together: '+ms.map(keyName).join(' and ')+'.');return}
-    const m=ms[0],n=keyName(m);out(n.startsWith('a ')?'That is '+n+'. '+whereOn(m)+'.':(m===60?((STG()>=3||seenIntro('2.4'))?'That is middle C.':'That is C, in the middle of the piano.'):'That is '+n+'.'))};
+    const m=ms[0],n=keyName(m);out(n.startsWith('a ')?'That is '+n+'. '+whereOn(m)+'.':(m===60?((STG()>=4||seenIntro('2.4'))?'That is middle C.':'That is C, in the middle of the piano.'):'That is '+n+'.'))};
   listener=m=>{last=m;clearTimeout(t);t=setTimeout(announce,250)};
   heldFn=()=>{};
   await tap();listener=null;heldFn=null;
 }
-async function lesson(){
-  const t0=Date.now(),{ear,kr}=todays();
-  if(await showPath()==='back')return showChild();
-  await partCard(1,'Home and hello','Listen to the home note. Then sing the key names.');
+/* part one grows with the child: first only lights to follow, then the note C, then tunes with the key names */
+async function opening(){
+  if(!seenIntro('1.3')){
+    await partCard(1,'Hello, piano','When a key lights up, play it.');q('Follow the lights.',kb(48,84));centerKb(64);await say('When a key lights up, find it on the piano and play it.');
+    for(const m of [60,64,67,72,67,64,60]){hint(x=>x===m);while((await key1())!==m){}}
+    hint(()=>false);await fbSay('Well done. You played a little tune.',300);return}
+  const g=lettersKnown(),pat=g.length===7?['C','E','G','E','C']:g.length===3?['C','D','E','D','C']:null;
+  await partCard(1,'The home note',pat?'Listen to the home note. Then sing the key names.':'Listen to the home note, and find it on the piano.');
   if(seenIntro('1.5')){const n=Object.values(K().days).filter(x=>x.l).length%SIT.length;q('Get ready to play.',figure([()=>sitPic('back'),()=>curvePic(true,true),()=>sitPic('arms'),()=>curvePic(true,false)][n]()));await say(SIT[n])}
-  q('The home note.','<div class="cnote pl">'+EAR+'</div>');await say('Listen. This is the home note. It is where the music likes to rest, like coming home. It is C.');await home();
-  const pat=['C','E','G','E','C'];
-  const seen12=K().lessons['1.2']&&(K().lessons['1.2'].intros||0)>0;
-  if((K().hellos||0)<3||!seen12){K().hellos=(K().hellos||0)+1;q('This is C.',signs(['C','E','G']));
-    $('#sg0').classList.add('lit');note(60,0,1);await say('This is C. Listen, and sing its name.');await nap(800);$('#sg0').classList.remove('lit');
-    $('#sg1').classList.add('lit');setPr('This is E.');note(64,0,1);await say('This is E. It is a little higher.');await nap(800);$('#sg1').classList.remove('lit');
-    $('#sg2').classList.add('lit');setPr('This is G.');note(67,0,1);await say('This is G. It is higher again.');await nap(800)}
-  const sing=async()=>{for(let i=0;i<pat.length;i++){$('#sg'+i)?.classList.add('lit');note(SOL[pat[i]],0,.75);await nap(820);$('#sg'+i)?.classList.remove('lit')}};
-  const two=seenIntro('1.5')&&seen12;
-  if(two){q('Sing with the piano.',signs(pat));await say('Sing our song with the piano, using the key names. It goes C, E, G, E, C.');await sing();await songOver(pat);await leftJob()}
-  else{q('Listen, then sing.',signs(pat));await say('Listen to this little song first. It goes C, E, G, E, C.');await sing();
-    setPr('Sing it with the piano.');await say('Now sing it with the piano, using the key names.');await sing();
-    q('Now play it. Follow the lit keys.',signs(pat)+kb(48,84));centerKb(64);await say('Now play the same song on the piano. Follow the keys as they light up.');
-    for(let k=0;k<pat.length;k++){const want=SOL[pat[k]];hint(m=>m===want);await wait(d=>{listener=m=>{if(m%12===want%12){listener=null;d()}}});$('#sg'+k)?.classList.add('done')}
-    hint(()=>false);await fbSay('That is right. You played our song.',200)}
+  q('The home note.','<div class="cnote pl">'+EAR+'</div>');await say('Listen. This is the home note. It is where the music likes to rest, like coming home. '+(seenIntro('3.3')?'Today it is C.':'Our home note is C.'));await home();
+  if(!pat){q('Find C.',kb(48,84));centerKb(60);await say('Find a C, and play it.');const once=async no=>{while(true){const m=await key1();if(m%12===0&&m!==no)return m;await (m===no?fbSay('That is the same C as before. Find a C next to a different group of two.'):teachKey(m,nearestOf(m,0),{word:'C',why:whyNotC(m)}))}};
+    const a=await once();await fbSay('That is right. That is a C.',300);setPr('Find a different C.');await say('Now find a different C, and play it.');await once(a);await fbSay('That is right. That is another C.',300);return}
+  const names=tuneName(pat),sing=async()=>{for(let i=0;i<pat.length;i++){$('#sg'+i)?.classList.add('lit');note(SOL[pat[i]],0,.75);await nap(820);$('#sg'+i)?.classList.remove('lit')}};
+  if(seenIntro('1.5')&&(K().hellos||0)>=3){q('Sing with the piano.',signs(pat));await say('Sing our song with the piano, using the key names. It goes '+names+'.');await sing();await songOver(pat);await leftJob();return}
+  K().hellos=(K().hellos||0)+1;q('Listen, then sing.',signs(pat));await say('Listen to this little song first. It goes '+names+'.');await sing();
+  setPr('Sing it with the piano.');await say('Now sing it with the piano, using the key names.');await sing();
+  q('Now play it. Follow the lit keys.',signs(pat)+kb(48,84));centerKb(64);await say('Now play the same song on the piano. Follow the keys as they light up.');
+  for(let k=0;k<pat.length;k++){const want=SOL[pat[k]];hint(m=>m===want);await wait(d=>{listener=m=>{if(m%12===want%12){listener=null;d()}}});$('#sg'+k)?.classList.add('done')}
+  hint(()=>false);await fbSay('That is right. You played our song.',200)}
+async function lesson(){
+  const t0=Date.now();moveOn();
+  if(await showPath()==='back')return showChild();
+  const {ear,kr}=todays();
+  await opening();
   const due=dueList([ear,kr]);
   const dk=drillSet(),keysToo=dk.length>=3&&seenIntro('2.3');
   if(due.length||keysToo){
     await partCard(2,'Quick review','Five questions you already know.');let lk=-1;
     qn=5;for(qi=0;qi<5;qi++){if(keysToo&&(qi<2||!due.length)){lk=pickKey(dk,lk);await askKey(lk,qi%2?'find':'name','drill')}else{const id=due[(qi-(keysToo?2:0))%due.length];reviewed(id,await L[id].q(true,qi))}}qn=0;
   }
-  const wasE=did(ear);await partCard(3,L[ear].name,qLine(ear),ear);const rE=await round(ear);await checkDone(ear,wasE,rE);
-  const wasK=did(kr);await partCard(4,L[kr].name,qLine(kr),kr);const rK=await round(kr);await checkDone(kr,wasK,rK);
-  const nDays=Object.values(K().days).filter(x=>x.l).length,duoOk=(K().stage||1)>=4&&did('4.5'),songDay=nDays%(duoOk?3:2)===0;
+  const wasK=did(kr);await partCard(3,L[kr].name,qLine(kr),kr);const rK=await round(kr);await checkDone(kr,wasK,rK);
+  const wasE=did(ear);await partCard(4,L[ear].name,qLine(ear),ear);const rE=await round(ear);await checkDone(ear,wasE,rE);
+  const nDays=Object.values(K().days).filter(x=>x.l).length,duoOk=did('4.5'),songDay=nDays%(duoOk?3:2)===0;
   if(duoOk&&nDays%3===2){await partCard(5,'Play a duet','You will play a tune, and I will play the chords.');await duet()}else if(songDay&&SONGS.some(songOk)){await partCard(5,'Song time','You will hear a little piece of a song you know.');await songTime()}else{
   await partCard(5,'Play something','Play anything you like on the black keys.');
   q('Play anything you like on the black keys.','<div class="bar"><i id="pb"></i></div>'+kb(48,84,'dimw'),'<button class="again" data-v="end">Finish</button>');centerKb(66);say('For the last minute, play anything you like, using only the black keys. Everything you play will sound lovely.').catch(()=>{});
@@ -2698,7 +2761,7 @@ async function lesson(){
   const ks=Object.keys(K().days).sort();while(ks.length>150)delete K().days[ks.shift()];
   touch('kids/'+kid);
   main.innerHTML='<div class="scr"><div class="part"><h1>That’s today’s lesson.</h1><p class="sub">See you tomorrow, '+esc(nameOf(kid))+'.</p><button class="big alt" data-go="child">Done</button></div></div>';
-  await say('That is the end of today’s lesson. You listened beautifully. See you tomorrow.');
+  const next=moveOn();await say('That is the end of today’s lesson. '+(next?'You have finished a whole stage of your path, so a new one starts tomorrow. Well done.':'You listened beautifully.')+' See you tomorrow.');
 }
 
 /* ---------- chord names (perfect pitch) ---------- */
@@ -2781,23 +2844,23 @@ function showParents(pk){
   const days=[6,5,4,3,2,1,0].map(daysAgo);
   const wd=d=>new Date(d+'T12:00').toLocaleDateString(undefined,{weekday:'short'});
   const week='<div class="week">'+days.map(d=>{const x=k.days[d]||{};return '<div class="day"><span>'+wd(d)+'</span><div class="l'+(x.l?' y':'')+'" title="lesson"></div><span class="c">'+(x.c||0)+'</span></div>'}).join('')+'</div><p class="small">Square: daily lesson done. Number: chord rounds (aim for 3 to 5).</p>';
-  const stg=k.stage||1,ids=Object.keys(L).filter(id=>stageOf(id)<=stg&&(ready(id)||k.lessons[id])),cur=ids.filter(id=>stageOf(id)===stg),nxt=STAGES[stg+1];
+  const stg=k.stage||1,ids=ORDER.filter(id=>stageOf(id)<=stg&&(ready(id)||k.lessons[id])),cur=ids.filter(id=>stageOf(id)===stg),nxt=STAGES[stg+1];
   const rows=ids.map(id=>{const st=k.lessons[id]||{log:{},pass:[],miss:{}};const [s,c]=lessonStatus(id,k);
     const best=Math.max(0,...days.map(d=>st.log[d]||0));const top=Object.entries(st.miss||{}).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]).join(', ');
     const extra=id==='1.1'&&!st.mastered&&k.lessons[id]?' (gap '+st.gap+')':id==='1.3'&&st.lastRun&&st.lastRun<99?' (Cs in '+st.lastRun+'s)':'';
-    return '<tr><td data-l="Lesson">'+id+' '+L[id].name+'</td><td data-l="Status"><span class="tag '+c+'">'+s+'</span></td><td data-l="Best this week" class="n">'+(k.lessons[id]?best+' of '+(L[id].n||10):'–')+'</td><td data-l="Days at 9/10" class="n">'+Math.min(2,(st.pass||[]).length)+' of 2'+extra+'</td><td data-l="Most missed">'+esc(top||'–')+'</td></tr>'}).join('');
+    return '<tr><td data-l="Lesson">'+lessonNo(id)+' '+L[id].name+'</td><td data-l="Status"><span class="tag '+c+'">'+s+'</span></td><td data-l="Best this week" class="n">'+(k.lessons[id]?best+' of '+(L[id].n||10):'–')+'</td><td data-l="Days at 9/10" class="n">'+Math.min(2,(st.pass||[]).length)+' of 2'+extra+'</td><td data-l="Most missed">'+esc(top||'–')+'</td></tr>'}).join('');
   const C=k.chords,wk=C.rounds.filter(x=>days.includes(x.d)),acc=wk.length?Math.round(100*wk.reduce((s,x)=>s+x.r,0)/wk.reduce((s,x)=>s+x.t,0)):null;
   const addedWk=C.added.filter(a=>days.includes(a.d)).map(a=>a.c);
   const masteredWk=ids.filter(id=>k.lessons[id]&&k.lessons[id].mastered&&days.includes(k.lessons[id].masteredOn));
-  const allM=cur.filter(id=>!L[id].after||['2.6','2.7','2.8','2.9','4.6','4.8','5.6','5.7','6.8','6.9'].includes(id)).every(id=>k.lessons[id]&&k.lessons[id].mastered);
+  const allM=cur.filter(id=>!EXTRA.includes(id)).every(id=>k.lessons[id]&&k.lessons[id].mastered);
   main.innerHTML='<div class="par"><div class="row" style="justify-content:space-between"><h1 style="margin:0;text-align:left">This week</h1><button class="again" data-go="kids">Back to the children</button></div>'+
    '<div class="tabs">'+store.fam.children.map(c=>'<button class="tab'+(c.id===pk?' on':'')+'" data-pk="'+c.id+'">'+esc(c.name)+'</button>').join('')+'</div>'+
    '<div class="cols"><div class="card"><h2>'+esc(nm)+'’s last seven days</h2>'+week+'<p><b>Mastered this week:</b> '+(masteredWk.length?masteredWk.map(id=>L[id].name).join(', '):'nothing new yet')+(addedWk.length?'. New chords: '+addedWk.map(chName).join(', '):'')+'.</p></div>'+
    '<div class="card"><h2>Name the chord</h2><div class="row" style="gap:6px">'+CH.slice(0,C.n).map(c=>'<span title="'+c.name+'" style="display:inline-block;width:28px;height:20px;border-radius:3px;background:'+c.hex+';border:1px solid var(--line)"></span>').join('')+'</div><p>'+C.n+' of 9 chords. '+(acc===null?'No rounds this week.':wk.length+' rounds this week, '+acc+'% right.')+'</p><p class="small">The next chord is added by itself after three days in a row at 95% or better. Chords always play at the same pitch on the tablet’s own sound.</p></div></div>'+
    '<div class="card"><h2>Lessons, up to Stage '+stg+'</h2><div class="scroll"><table class="stack"><thead><tr><th>Lesson</th><th>Status</th><th style="text-align:right">Best this week</th><th style="text-align:right">Days at 9 of 10</th><th>Most missed</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="small">Mastered means 9 of 10 on two different days. Stalled means more than a week without mastering it.</p></div>'+
    '<div class="cols"><div class="card"><h2>Listen in</h2><p>Ask '+esc(nm)+' to '+STAGES[stg].listen+'. The tablet only checks what is played, so this is the one part that needs your ears.</p></div>'+
-   '<div class="card"><h2>Move on</h2><p>'+esc(nm)+' is on Stage '+stg+', “'+STAGES[stg].name+'”. '+(!nxt?'The next stage arrives in a later version of the app.':allM?'Every lesson in this stage is mastered, so '+esc(nm)+' is ready for Stage '+(stg+1)+', “'+nxt.name+'”.':'Stage '+(stg+1)+' is best opened once every lesson here is mastered.')+'</p>'+(nxt?'<div class="row"><button class="again" data-act="nextstage">Open Stage '+(stg+1)+' for '+esc(nm)+'</button></div><p class="small" id="ns"></p>':'')+'</div></div>'+
-   '<div class="cols"><div class="card"><h2>Try a game</h2><p class="small">Plays one round as '+esc(nm)+'. It counts toward their progress.</p><div class="row">'+Object.keys(L).filter(ready).map(id=>'<button class="again" data-try="'+id+'">'+id+' '+L[id].name+'</button>').join('')+'</div></div>'+
+   '<div class="card"><h2>Move on</h2><p>'+esc(nm)+' is on Stage '+stg+', “'+STAGES[stg].name+'”. '+(!nxt?'The next stage arrives in a later version of the app.':allM?'Every lesson in this stage is mastered, so '+esc(nm)+' is ready for Stage '+(stg+1)+', “'+nxt.name+'”.':'Stage '+(stg+1)+' opens by itself once every lesson here is mastered. You can also open it now.')+'</p>'+(nxt?'<div class="row"><button class="again" data-act="nextstage">Open Stage '+(stg+1)+' for '+esc(nm)+'</button></div><p class="small" id="ns"></p>':'')+'</div></div>'+
+   '<div class="cols"><div class="card"><h2>Try a game</h2><p class="small">Plays one round as '+esc(nm)+'. It counts toward their progress.</p><div class="row">'+ORDER.filter(ready).map(id=>'<button class="again" data-try="'+id+'">'+id+' '+L[id].name+'</button>').join('')+'</div></div>'+
    '<div class="card"><h2>Song check</h2><p class="small">Short pieces of songs the children know, written out note by note. Play each one. Only songs you mark as right are used in Song time. Happy Birthday is always on.</p>'+SONGS.map(g=>'<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>'+esc(g.title)+(g.src?'<br><span class="small">From: '+esc(g.src)+'</span>':'')+(g.sure?'':' <span class="small">('+songMark(g)+')</span>')+'</span><span class="row" style="gap:6px"><button class="again" type="button" data-song="'+g.id+'">Play</button>'+(g.sure?'':'<button class="again" type="button" data-songok="'+g.id+'">Sounds right</button><button class="again" type="button" data-songno="'+g.id+'">Not right</button>')+'</span></div>').join('')+'<div class="row" style="margin-top:8px"><button class="again" data-try="song">Try Song time</button></div></div>'+
    '<div class="card">'+keyCard(k,nm)+'</div>'+
    '<div class="card" id="recs">'+recCard(pk,recs(pk))+'</div>'+
