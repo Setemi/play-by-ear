@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Little Ears</title>
-<meta name="claude:search" content="A calm piano and ear-training app for young children, played on a tablet with a keyboard attached. Each child has a profile and works through short daily lessons: high and low notes, so and mi with hand signs, finding every C and the black-key groups, and lines and spaces on the staff. A separate chord-naming game trains perfect pitch, and a parent page shows weekly progress.">
+<meta name="claude:search" content="A calm piano and ear-training app for young children, played on a tablet with a keyboard attached. Each child has a profile and works through short daily lessons: high and low notes, naming the keys, finding every C and the black-key groups, and lines and spaces on the staff. A separate chord-naming game trains perfect pitch, and a parent page shows weekly progress.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Noto+Music&display=swap" rel="stylesheet">
 <style>
 /* VOICE hushed and kind: a quiet music room for four year olds, never a slot machine
    IDEA a fine piano: ivory keys, black lid, felt; one clear colour per idea, nothing else
-   PICTURE each screen draws its one object large: the keyboard, the staff, the hand sign, the chord flags
+   PICTURE each screen draws its one object large: the keyboard, the staff, the chord flags
    COLOUR white ground, ink #16181d, ultramarine #2b3bd6 leads, coral #ff6a4d only for "touch this"; night #0f1116
    TYPE Andika (schoolbook letters a child reads easily) + Noto Music for the clef
    LAYOUT one idea per screen: prompt on top, the object in the middle, answers at the bottom; same order on a phone */
@@ -41,6 +41,7 @@ h2{font-size:24px;margin:0 0 10px;line-height:1.2}
 .answers{display:flex;gap:clamp(14px,3vw,28px);justify-content:center;flex-wrap:wrap;width:100%}
 .ans{min-width:min(42vw,200px);min-height:150px;border-radius:28px;border:2px solid var(--line);background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:26px;font-weight:700;padding:14px 22px;transition:border-color .25s,background .25s}
 .ans svg{width:84px;height:84px}
+.ans .ltr{font-size:44px;line-height:1.1}
 .ans:active{transform:scale(.98)}
 .ans.right{border-color:var(--lead);background:color-mix(in srgb,var(--lead) 12%,var(--bg))}
 .ans.show{border-color:var(--lead);border-style:dashed}
@@ -93,16 +94,16 @@ h2{font-size:24px;margin:0 0 10px;line-height:1.2}
 .kbover{display:block;height:74px;overflow:visible}
 .kb .band{box-shadow:inset 0 -34px 0 color-mix(in srgb,var(--lead) 13%,transparent)}
 .kb.dimw .w{background:color-mix(in srgb,var(--ivory) 82%,#9a978f)}
-/* signs */
+/* the notes of a tune, drawn as key names that go up and down */
 .signs{display:flex;gap:clamp(10px,3vw,26px);align-items:flex-end;justify-content:center;min-height:210px}
 .sg{display:grid;justify-items:center;gap:6px;padding:12px 12px 8px;border-radius:24px;border:2px solid transparent;transition:border-color .2s,background .2s}
-.sg svg{width:clamp(78px,11vw,110px);height:auto}
-.sg span{font-size:26px;font-weight:700}
-.signs:has(#sg5) .sg svg{width:clamp(44px,8vw,84px)}
+.sg span{display:grid;place-items:center;width:clamp(62px,9vw,84px);aspect-ratio:1;border-radius:50%;background:var(--soft);border:2px solid var(--line)}
+.sg span{font-size:34px;font-weight:700}
+.signs:has(#sg5) .sg span{width:clamp(40px,7.5vw,72px)}
 .signs:has(#sg5) .sg{padding:8px 4px 6px}
-.signs:has(#sg5) .sg span{font-size:20px}
-.sg.lit{border-color:var(--lead);background:color-mix(in srgb,var(--lead) 10%,var(--bg))}
-.sg.done span{color:var(--lead)}
+.signs:has(#sg5) .sg span{font-size:26px}
+.sg.lit span{border-color:var(--lead);background:color-mix(in srgb,var(--lead) 14%,var(--bg));color:var(--lead)}
+.sg.done span{color:var(--lead);border-color:var(--lead)}
 /* staff */
 .staff{width:min(100%,620px);height:auto}
 .staff.sm{width:min(100%,400px)}
@@ -244,8 +245,6 @@ const tap=()=>wait(done=>{tapFn=v=>{tapFn=null;done(v)}});
 
 /* ---------- speech ---------- */
 let tts=null;
-const SOLF={do:'doh',re:'ray',mi:'mee',fa:'fah',la:'lah',ti:'tee'};
-const pron=t=>t.replace(/\b(do|re|mi|fa|la|ti)\b/gi,w=>{const r=SOLF[w.toLowerCase()];return w[0]===w[0].toUpperCase()?r[0].toUpperCase()+r.slice(1):r});
 let speakChain=Promise.resolve();
 /* the chosen voice and speed stay on this device, because each device has its own voices */
 const VKEY='little-ears:voice';
@@ -258,7 +257,7 @@ const browserVoice=()=>{const vs=enVoices();return vs.find(v=>v.voiceURI===voice
 async function speakNow(text){const cap=(4000+text.length*120)/(PACE[voicePref.pace]||.92),rate=PACE[voicePref.pace]||.92;
   if(tts){try{await Promise.race([tts.speak(text,{voice:['buttery','airy','glassy','rounded'].includes(voicePref.claude)?voicePref.claude:'rounded',rate:Math.max(.7,rate+.03)}).catch(()=>{}),sleep(cap)])}catch(e){}}
   else if(window.speechSynthesis&&window.SpeechSynthesisUtterance){try{const u=new SpeechSynthesisUtterance(text),v=browserVoice();if(v){u.voice=v;u.lang=v.lang}u.rate=rate;u.pitch=1;await Promise.race([new Promise(r=>{u.onend=r;u.onerror=r;speechSynthesis.speak(u)}),sleep(cap)])}catch(e){}}}
-async function say(text){text=pron(text);
+async function say(text){
   if(!store.fam.speak)return;const g=gen;
   const run=async()=>{if(g!==gen)return;await speakNow(text)};
   const p=speakChain.then(run);speakChain=p.catch(()=>{});await p;
@@ -369,18 +368,12 @@ async function initMidi(){
 function status(){const p=$('#kbd');p.classList.toggle('on',midiState==='connected');p.querySelector('span').textContent=midiState==='connected'?'Keyboard connected':'On-screen keys'}
 
 /* ---------- drawings ---------- */
-const SIGN={
-  do:'<svg viewBox="0 0 120 100"><path d="M24 40q0-14 14-14h40q16 0 16 16v22q0 18-18 18H40q-16 0-16-16z" fill="var(--soft)" stroke="var(--ink)" stroke-width="3"/><path d="M70 46h22M70 58h22M70 70h20" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><path d="M34 34q18-16 40-6" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/></svg>',
-  mi:'<svg viewBox="0 0 120 100"><path d="M8 50q0-10 10-10h86q10 0 10 10t-10 10H18Q8 60 8 50z" fill="var(--soft)" stroke="var(--ink)" stroke-width="3"/><path d="M78 47h30M78 54h30" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/><path d="M14 62q16 10 34 0" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/></svg>',
-  so:'<svg viewBox="0 0 120 100"><path d="M14 40q0-12 12-12h74q10 0 10 10v28q0 10-10 10H26Q14 76 14 64z" fill="var(--soft)" stroke="var(--ink)" stroke-width="3"/><path d="M14 44h44M14 54h44M14 64h44" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/><path d="M86 28q-6-18-30-16" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/></svg>',
-  re:'<svg viewBox="0 0 120 100"><g transform="rotate(-40 60 50)"><path d="M8 50q0-10 10-10h86q10 0 10 10t-10 10H18Q8 60 8 50z" fill="var(--soft)" stroke="var(--ink)" stroke-width="3"/><path d="M78 47h30M78 54h30" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/></g></svg>',
-  fa:'<svg viewBox="0 0 120 100"><path d="M24 30q0-14 14-14h40q16 0 16 16v22q0 18-18 18H40q-16 0-16-16z" fill="var(--soft)" stroke="var(--ink)" stroke-width="3"/><path d="M70 36h22M70 48h22M70 60h20" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><path d="M36 66q-2 14 0 28" fill="none" stroke="var(--ink)" stroke-width="7" stroke-linecap="round"/></svg>',
-  ti:'<svg viewBox="0 0 120 100"><path d="M24 50q0-14 14-14h40q16 0 16 16v22q0 18-18 18H40q-16 0-16-16z" fill="var(--soft)" stroke="var(--ink)" stroke-width="3"/><path d="M70 58h22M70 70h20" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/><path d="M80 40 104 8" fill="none" stroke="var(--ink)" stroke-width="9" stroke-linecap="round"/></svg>',
-  la:'<svg viewBox="0 0 120 100"><path d="M6 22H64Q98 22 102 54L104 84Q104 94 95 92L88 90Q86 62 68 44H6Z" fill="var(--soft)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/><path d="M74 40Q90 48 94 80M80 36Q96 44 99 74" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/><path d="M6 22v22" stroke="var(--ink)" stroke-width="3"/></svg>'
-};
-const SOL={do:60,re:62,mi:64,fa:65,so:67,la:69,ti:71,hdo:72};
-const LIFT={do:0,re:17,mi:34,fa:51,so:68,la:96,ti:120,hdo:144};
-function signs(pat){return '<div class="signs">'+pat.map((s,i)=>'<div class="sg" id="sg'+i+'" style="margin-bottom:'+LIFT[s]+'px">'+(SIGN[s]||SIGN.do)+'<span>'+(s==='hdo'?'do':s)+'</span></div>').join('')+'</div>'}
+const SOL={C:60,D:62,E:64,F:65,G:67,A:69,B:71,hC:72};
+const LIFT={C:0,D:20,E:40,F:58,G:78,A:98,B:120,hC:144};
+/* a tune as key names. The names are written for a home on C; b is the home note when the tune has moved */
+const SN=(x,b=60)=>x==='hC'?'the next C':b%12===0?x:keyName(b+DEG[x]);
+const tuneName=(pat,b)=>pat.map(x=>SN(x,b)).join(', ');
+function signs(pat,b=60,lift){return '<div class="signs">'+pat.map((s,i)=>'<div class="sg" id="sg'+i+'" style="margin-bottom:'+(lift?lift[i]:LIFT[s])+'px"><span>'+(s==='hC'?'C':SN(s,b))+'</span></div>').join('')+'</div>'}
 const ARROW={up:'<svg viewBox="0 0 84 84"><circle cx="20" cy="62" r="9" fill="currentColor"/><circle cx="64" cy="22" r="9" fill="currentColor"/><path d="M28 54 56 30" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>',
   down:'<svg viewBox="0 0 84 84"><circle cx="20" cy="22" r="9" fill="currentColor"/><circle cx="64" cy="62" r="9" fill="currentColor"/><path d="M28 30 56 54" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>'};
 const LSICON={line:'<svg viewBox="0 0 84 84"><path d="M6 26h72M6 42h72M6 58h72" stroke="currentColor" stroke-width="2" opacity=".5"/><ellipse cx="42" cy="42" rx="11" ry="8" transform="rotate(-20 42 42)" fill="currentColor"/></svg>',
@@ -459,12 +452,11 @@ async function teachKey(played,target,opts={}){
   markMiss(played,false);
 }
 const ORD=['first','second','third','fourth','fifth','sixth','seventh','eighth'];
-const SN=x=>x==='hdo'?'high do':x;
 function syllableOf(m,doMidi){const deg=((m-doMidi)%12+12)%12;return Object.keys(DEG).find(x=>DEG[x]===deg)}
 async function teachEcho(pat,k,m,doMidi,known,playTo){
   const want=pat[k],wm=nearestOf(m,((doMidi+DEG[want])%12+12)%12),sy=syllableOf(m,doMidi);
-  let s=(k===1?'The first note was right. ':k>1?'The first '+NUMW[k]+' notes were right. ':'')+'The '+ORD[k]+' note is '+SN(want)+'. ';
-  if(sy&&known.includes(sy)&&sy!==want)s+='You played '+sy+', which is '+(m>wm?'higher':'lower')+' than '+SN(want)+'.';
+  let s=(k===1?'The first note was right. ':k>1?'The first '+NUMW[k]+' notes were right. ':'')+'The '+ORD[k]+' note is '+SN(want,doMidi)+'. ';
+  if(sy&&known.includes(sy)&&sy!==want)s+='You played '+SN(sy,doMidi)+', which is '+(m>wm?'higher':'lower')+' than '+SN(want,doMidi)+'.';
   else s+='You played a key that is not in this song. It is '+(m>wm?'too high':'too low')+'.'+(STG()===1?' Look for the lit keys.':'');
   markMiss(m,true);await fbSay(s);note(m,0,.6);await nap(750);
   hint(x=>x===wm);note(wm,0,.9);await nap(900);markMiss(m,false);
@@ -539,9 +531,9 @@ async function echoQ(id,pat,known,o){
   const playTo=async k=>{for(let i=0;i<=k;i++){$('#sg'+i)?.classList.add('lit');o.mark&&o.mark(i);note(d0+DEG[pat[i]],0,.6);await nap(700);$('#sg'+i)?.classList.remove('lit')}o.mark&&o.mark(-1)};
   while(true){main.querySelectorAll('.sg').forEach(x=>x.classList.remove('done'));
     const ok=await echoKeys(pcs,j=>$('#sg'+j)?.classList.add('done'));
-    if(ok){hint(()=>false);if(o.after)await o.after(playTo);await fbSay(o.right||'That is right. That song was '+pat.join(', ')+'.',300);return tries===0}
+    if(ok){hint(()=>false);if(o.after)await o.after(playTo);await fbSay(o.right||'That is right. That song was '+tuneName(pat,d0)+'.',300);return tries===0}
     tries++;const {k,m}=lastMiss;if(tries===1)miss(id,o.what||pat.join('–'));
-    if(tries>=3){if(o.reveal)o.reveal();await fbSay('That song was '+pat.join(', ')+'. Listen to it once more. We will practise it again soon.');await playTo(pat.length-1);return false}
+    if(tries>=3){if(o.reveal)o.reveal();await fbSay('That song was '+tuneName(pat,d0)+'. Listen to it once more. We will practise it again soon.');await playTo(pat.length-1);return false}
     if(tries===1&&o.clue)await o.clue(k,m,playTo);
     else{if(o.reveal)o.reveal();await teachEcho(pat,k,m,d0,known,playTo)}
     if(o.keepAfter!==false&&tries===1&&o.clue)hint(keep);setFb('')}
@@ -597,12 +589,12 @@ async function findKey(pc,word,why,others){while(true){const m=await key1();if(m
 let lastMiss=null;
 async function findExact(target,word,why){while(true){const m=await key1();if(m===target){await fbSay('That is right. You found '+word+'.',300);return}const lk=LMK[word];await teachKey(m,target,{word,same:lk&&'You played '+keyName(m)+', but not '+word+'. '+lk[1],why:(lk||why)&&((lk?lk[1]:why)+' '+offBy(m,target))})}}
 async function echoTogether(pat,known,help,doMidi=60){
-  q('Copy my song.',signs(pat)+kb(48,84));centerKb(doMidi+4);const pcs=pat.map(x=>((doMidi+DEG[x])%12+12)%12);
+  q('Copy my song.',signs(pat,doMidi)+kb(48,84));centerKb(doMidi+4);const pcs=pat.map(x=>((doMidi+DEG[x])%12+12)%12);
   const playTo=async k=>{for(let i=0;i<=k;i++){$('#sg'+i)?.classList.add('lit');lightKey(doMidi+DEG[pat[i]],600);note(doMidi+DEG[pat[i]],0,.65);await nap(720);$('#sg'+i)?.classList.remove('lit')}};
   await say(help?'Now copy my little song. Listen, sing it, and then play it. The keys are lit to help you.':'Here is one more song. This time there are no lights. Listen, sing it, and then play it.');
   await playTo(pat.length-1);if(help)hint(x=>pcs.includes(x%12));
   while(true){const ok=await wait(d=>{let k=0;main.querySelectorAll('.sg').forEach(x=>x.classList.remove('done'));listener=m=>{if(m%12===pcs[k]){$('#sg'+k)?.classList.add('done');k++;if(k===pcs.length){listener=null;d(true)}}else{lastMiss={k,m};listener=null;d(false)}}});
-    if(ok){await fbSay('That is right. That song was '+pat.map(SN).join(', ')+'.',300);break}
+    if(ok){await fbSay('That is right. That song was '+pat.map(x=>SN(x,doMidi)).join(', ')+'.',300);break}
     await teachEcho(pat,lastMiss.k,lastMiss.m,doMidi,known,playTo)}
   hint(()=>false)}
 function whyNotC(m){const pc=m%12;return pc===1||pc===3?'That is a black key in a group of two. C is the white key just to the left of the group.':pc===2?'That is the white key between the two black keys. C is one more white key to the left.':pc===4?'That white key is just to the right of the group of two. C is on the other side, just to the left of the group.':pc===11?'That white key is just to the right of a group of three. C is the very next white key to the right.':pc===5?'That white key is just to the left of a group of three. C is next to a group of two, not three.':pc===7||pc===9?'That white key is between black keys in a group of three. C is next to a group of two.':'That black key is in a group of three. C is a white key, next to a group of two.'}
@@ -610,7 +602,7 @@ function whyNotGroup(m,t){const pc=m%12;if(!BLACK.has(pc))return 'That is a whit
 async function findGroup(t){const test=t==='two'?m=>[1,3].includes(m%12):m=>[6,8,10].includes(m%12);let n=0;while(true){const m=await key1();if(test(m)){await fbSay('That is right. That black key is in a group of '+t+'.',300);hint(()=>false);return}n++;markMiss(m,true);await fbSay(whyNotGroup(m,t));markMiss(m,false);if(n>=2)hint(test)}}
 async function secondTry(replay,line){await fbSay(line||'Listen once more, and try again.');if(replay)await replay();return await tap()}
 /* ---------- Stage 1 lessons ---------- */
-const PATS=[['so','mi'],['mi','so'],['so','mi','so'],['mi','so','mi'],['so','so','mi'],['mi','mi','so'],['so','mi','mi'],['mi','so','so'],['so','mi','so','mi']];
+const PATS=[['G','E'],['E','G'],['G','E','G'],['E','G','E'],['G','G','E'],['E','E','G'],['G','E','E'],['E','G','G'],['G','E','G','E']];
 async function fbSay(t,ms=0){setFb(t);await say(t);if(ms)await nap(ms)}
 const L={
  '1.1':{name:'High or low',strand:'Ear',async q(rev){
@@ -669,18 +661,16 @@ const L={
      await L['1.1'].q(12);await nap(300);
    },
    done(r){const st=lst('1.1'),g=st.gap;const pass=r>=9&&g<=3;if(r>=8&&g>3)st.gap=g===12?7:g===7?5:3;return pass}},
- '1.2':{name:'So and mi',strand:'Ear',async intro(){
-   q('Watch the hand signs.',signs(['so','mi'])+kb(48,84));centerKb(64);await show('Watch the hand signs.',0,'Today we will meet two notes, so and mi. Each one has its own hand sign. Watch the pictures.');
-   $('#sg0').classList.add('lit');note(67,0,1);await show('This is so.',300,'This is so. Hold your hand flat, with your palm facing you, at the height of your chin.');
-   note(67,0,.9);await nap(1000);note(67,0,.9);await show('Now show me the so sign with your hand.',2000,'Now show me the so sign with your hand.');
-   $('#sg0').classList.remove('lit');$('#sg1').classList.add('lit');note(64,0,1);await show('This is mi.',300,'This is mi. Hold your hand flat, with your palm facing down, in front of your chest.');
-   note(64,0,.9);await nap(1000);note(64,0,.9);await show('Now show me the mi sign with your hand.',2000,'Now show me the mi sign with your hand.');$('#sg1').classList.remove('lit');
-   hint(m=>m%12===7);lightKey(67,900);note(67,0,1);await show('Today, so is on G.',600,'Today, so lives on this key. It is called G.');
-   hint(m=>m%12===4);lightKey(64,900);note(64,0,1);await show('And mi is on E.',600,'And mi lives here, on E. Mi is lower than so.');hint(()=>false);
+ '1.2':{name:'E and G',strand:'Ear',async intro(){
+   q('Meet G and E.',signs(['G','E'])+kb(48,84));centerKb(64);await show('Meet G and E.',0,'Today we will meet two notes. Their names are G and E.');
+   $('#sg0').classList.add('lit');hint(m=>m%12===7);lightKey(67,900);note(67,0,1);await show('This is G.',600,'This is G. It is the key I have lit. Listen to it.');
+   note(67,0,.9);await nap(1000);note(67,0,.9);await show('Now sing G with the piano.',2000,'Now sing G with the piano.');
+   $('#sg0').classList.remove('lit');$('#sg1').classList.add('lit');hint(m=>m%12===4);lightKey(64,900);note(64,0,1);await show('This is E.',600,'This is E. E is lower than G, so it is to the left of G.');
+   note(64,0,.9);await nap(1000);note(64,0,.9);await show('Now sing E with the piano.',2000,'Now sing E with the piano.');$('#sg1').classList.remove('lit');hint(()=>false);
    const pl=async()=>{for(const [i,m] of [[0,67],[1,64],[0,67]]){$('#sg'+i).classList.add('lit');lightKey(m,600);note(m,0,.65);await nap(720);$('#sg'+i).classList.remove('lit')}};
-   await show('Listen: so, mi, so.',0,'Now listen to a little song made of them. It goes so, mi, so.');await pl();
-   await show('Sing and sign with the piano.',0,'Now sing it with the piano, and show the signs. It goes so, mi, so.');await pl();
-   await nap(400);await show('Sing it. Sign it. Then play it.',600,'When you hear a song like that, first sing it back and show the hand signs. Then find the keys and play it.');
+   await show('Listen: G, E, G.',0,'Now listen to a little song made of them. It goes G, E, G.');await pl();
+   await show('Sing with the piano.',0,'Now sing the names with the piano. It goes G, E, G.');await pl();
+   await nap(400);await show('Sing it. Then play it.',600,'When you hear a song like that, first sing it back with the key names. Then find the keys and play it.');
    await show('Now you try.',300,'Now it is your turn. I have lit up G and E to help you this time.');await L['1.2'].q('p');
    },
    async q(practice){
@@ -691,33 +681,33 @@ const L={
    let first=true,tries=0,done=null;
    const arm=()=>{let k=0;main.querySelectorAll('.sg').forEach(s=>s.classList.remove('done'));listener=m=>{if(m%12===pcs[k]){$('#sg'+k)?.classList.add('done');k++;if(k===pcs.length){listener=null;done(true)}}else{lastMiss={k,m};listener=null;done(false)}}};
    const playTo=async k=>{for(let i=0;i<=k;i++){$('#sg'+i)?.classList.add('lit');note(SOL[pat[i]],0,.65);await nap(720);$('#sg'+i)?.classList.remove('lit')}};
-   await say(vary(['Listen carefully to this little song.','Here is another little song for you to listen to.','Now listen carefully to this song.']));await play();setPr('Sing it. Sign it. Then play it.');await say('Now sing it back and show the hand signs. Then play it on the piano.');
+   await say(vary(['Listen carefully to this little song.','Here is another little song for you to listen to.','Now listen carefully to this song.']));await play();setPr('Sing it. Then play it.');await say('Now sing it back with the key names. Then play it on the piano.');
    main.querySelector('.fb').insertAdjacentHTML('afterend',againBtn);if(practice==='p'||(K().stage||1)===1)hint(m=>m%12===7||m%12===4);
    while(true){
      const ok=await wait(d=>{done=d;arm()});
-     if(ok){await fbSay('That is right. That song was '+pat.join(', ')+'.',300);return first}
+     if(ok){await fbSay('That is right. That song was '+tuneName(pat)+'.',300);return first}
      if(first)miss('1.2',pat.join('–'));first=false;tries++;
-     await teachEcho(pat,lastMiss.k,lastMiss.m,60,['so','mi'],playTo);hint(m=>m%12===7||m%12===4);
-     if(tries>=3){await fbSay("So is on G. Mi is on E. Let's try a new one.",400);return false}
+     await teachEcho(pat,lastMiss.k,lastMiss.m,60,['G','E'],playTo);hint(m=>m%12===7||m%12===4);
+     if(tries>=3){await fbSay("G and E are the two lit keys. Let's try a new one.",400);return false}
      setFb('');
    }},
    async together(){
-     q('Find so and mi.',signs(['so','mi'])+kb(48,84));centerKb(64);
+     q('Find G and E.',signs(['G','E'])+kb(48,84));centerKb(64);
      $('#sg0').classList.add('lit');hint(x=>x%12===7);
-     await show('Find so.',0,'Now we play together. Find so. So is on G, and I have lit it for you. Play it, sing so, and show the so sign with your other hand.');await findKey(7,'so',null,{pc:4,word:'mi'});
+     await show('Find G.',0,'Now we play together. Find G. I have lit it for you. Play it, and sing its name.');await findKey(7,'G',null,{pc:4,word:'E'});
      $('#sg0').classList.remove('lit');$('#sg1').classList.add('lit');hint(x=>x%12===4);
-     await show('Find mi.',0,'Now find mi. Mi is on E. Play it, sing mi, and show the mi sign with your other hand.');await findKey(4,'mi',null,{pc:7,word:'so'});
+     await show('Find E.',0,'Now find E. I have lit it for you. Play it, and sing its name.');await findKey(4,'E',null,{pc:7,word:'G'});
      $('#sg1').classList.remove('lit');hint(()=>false);
-     await show('Find so, with no light.',0,'Now find so again. This time there is no light to help you. So is on G.');await findKey(7,'so',null,{pc:4,word:'mi'});
-     await show('Find mi, with no light.',0,'Now find mi. There is no light to help you this time. Mi is on E.');await findKey(4,'mi',null,{pc:7,word:'so'});
-     for(const [pat,help] of [[['so','mi'],true],[['so','mi','so'],false]]){
+     await show('Find G, with no light.',0,'Now find G again. This time there is no light to help you. G is higher than E, to the right.');await findKey(7,'G',null,{pc:4,word:'E'});
+     await show('Find E, with no light.',0,'Now find E. There is no light to help you this time. E is lower than G, to the left.');await findKey(4,'E',null,{pc:7,word:'G'});
+     for(const [pat,help] of [[['G','E'],true],[['G','E','G'],false]]){
        q('Copy my song.',signs(pat)+kb(48,84));centerKb(64);const pcs=pat.map(x=>SOL[x]%12);
        const playTo=async k=>{for(let i=0;i<=k;i++){$('#sg'+i)?.classList.add('lit');note(SOL[pat[i]],0,.65);await nap(720);$('#sg'+i)?.classList.remove('lit')}};
        await say(help?'Now copy my little song. Listen, sing it, and then play it. The keys are lit to help you.':'Here is one more song. This time there are no lights. Listen, sing it, and then play it.');
        await playTo(pat.length-1);if(help)hint(x=>x%12===7||x%12===4);
        while(true){let done;const ok=await wait(d=>{done=d;let k=0;main.querySelectorAll('.sg').forEach(x=>x.classList.remove('done'));listener=m=>{if(m%12===pcs[k]){$('#sg'+k)?.classList.add('done');k++;if(k===pcs.length){listener=null;d(true)}}else{lastMiss={k,m};listener=null;d(false)}}});
-         if(ok){await fbSay('That is right. That song was '+pat.join(', ')+'.',300);break}
-         await teachEcho(pat,lastMiss.k,lastMiss.m,60,['so','mi'],playTo)}
+         if(ok){await fbSay('That is right. That song was '+tuneName(pat)+'.',300);break}
+         await teachEcho(pat,lastMiss.k,lastMiss.m,60,['G','E'],playTo)}
        hint(()=>false)}
    }},
  '1.3':{name:'Twos, threes and C',strand:'Keys',async intro(){
@@ -803,22 +793,21 @@ const WK=[0,2,4,5,7,9,11];
 function diat(base,steps){let m=base;const d=steps>0?1:-1;for(let i=0;i<Math.abs(steps);i++){do{m+=d}while(!WK.includes(((m%12)+12)%12))}return m}
 const LETTER=['C','D','E','F','G','A','B'],LPC={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
 const WHERE={C:'C is just to the left of the two black keys.',D:'D sits between the two black keys.',E:'E is just to the right of the two black keys.',F:'F is just to the left of the three black keys.',G:'G sits between the first two black keys of the group of three.',A:'A sits between the last two black keys of the group of three.',B:'B is just to the right of the three black keys.'};
-const PATS2=[['so','la','so'],['so','la','mi'],['mi','so','la'],['la','so','mi'],['so','mi','la'],['la','la','so'],['mi','la','so'],['so','la','so','mi'],['la','so','mi','so']];
+const PATS2=[['G','A','G'],['G','A','E'],['E','G','A'],['A','G','E'],['G','E','A'],['A','A','G'],['E','A','G'],['G','A','G','E'],['A','G','E','G']];
 const MC={'t-3':{m:59,n:'B, one step down from middle C'},'t-2':{m:60,n:'middle C'},'t-1':{m:62,n:'D, one step up from middle C'},'t0':{m:64,n:'E, on the bottom line of the treble staff'},'b9':{m:59,n:'B, one step down from middle C'},'b10':{m:60,n:'middle C'},'b11':{m:62,n:'D, one step up from middle C'}};
 const box=h=>'<div style="width:100%;display:grid;justify-items:center" id="pic">'+h+'</div>';
 Object.assign(L,{
- '2.1':{name:'So, mi and la',strand:'Ear',async intro(){
-   q('Meet la.',signs(['mi','so','la'])+kb(48,84));centerKb(64);
-   await show('Meet la.',0,'You already know so and mi. Today we will meet a new note. Its name is la.');
-   $('#sg2').classList.add('lit');note(69,0,1);await show('This is la.',300,'This is la. Let your hand hang down softly from the wrist, at the height of your eyes.');
-   note(69,0,.9);await nap(1000);note(69,0,.9);await show('Now show me the la sign with your hand.',2000,'Now show me the la sign with your hand.');$('#sg2').classList.remove('lit');
-   await show('La is a little higher than so.',0,'La is a little higher than so. Listen to so, and then to la.');
+ '2.1':{name:'E, G and A',strand:'Ear',async intro(){
+   q('Meet A.',signs(['E','G','A'])+kb(48,84));centerKb(64);
+   await show('Meet A.',0,'You already know G and E. Today we will meet a new note. Its name is A.');
+   $('#sg2').classList.add('lit');hint(m=>m%12===9);lightKey(69,900);note(69,0,1);await show('This is A.',600,'This is A. It is the very next white key to the right of G.');
+   note(69,0,.9);await nap(1000);note(69,0,.9);await show('Now sing A with the piano.',2000,'Now sing A with the piano.');$('#sg2').classList.remove('lit');hint(()=>false);
+   await show('A is a little higher than G.',0,'A is a little higher than G. Listen to G, and then to A.');
    $('#sg1').classList.add('lit');note(67,0,.8);await nap(900);$('#sg1').classList.remove('lit');$('#sg2').classList.add('lit');note(69,0,1);await nap(1200);$('#sg2').classList.remove('lit');
-   hint(m=>m%12===9);lightKey(69,900);note(69,0,1);await show('Today, la is on A.',600,'Today, la lives on A. That is the very next white key after G, where so lives.');hint(()=>false);
    const pat=[[1,67],[2,69],[1,67],[0,64]];
    const pl=async()=>{for(const [i,m] of pat){$('#sg'+i).classList.add('lit');lightKey(m,600);note(m,0,.65);await nap(720);$('#sg'+i).classList.remove('lit')}};
-   await show('Listen: so, la, so, mi.',0,'Now listen to a little song with all three. It goes so, la, so, mi.');await pl();
-   await show('Sing and sign with the piano.',0,'Now sing it with the piano, and show the signs. It goes so, la, so, mi.');await pl();
+   await show('Listen: G, A, G, E.',0,'Now listen to a little song with all three. It goes G, A, G, E.');await pl();
+   await show('Sing with the piano.',0,'Now sing the names with the piano. It goes G, A, G, E.');await pl();
    await show('Now you try.',300,'Now it is your turn. I have lit up E, G and A to help you this time.');await L['2.1'].q('p');
    },
    async q(practice){
@@ -829,55 +818,55 @@ Object.assign(L,{
    const arm=()=>{let k=0;main.querySelectorAll('.sg').forEach(s=>s.classList.remove('done'));listener=m=>{if(m%12===pcs[k]){$('#sg'+k)?.classList.add('done');k++;if(k===pcs.length){listener=null;done(true)}}else{lastMiss={k,m};listener=null;done(false)}}};
    const playTo=async k=>{for(let i=0;i<=k;i++){$('#sg'+i)?.classList.add('lit');note(SOL[pat[i]],0,.65);await nap(720);$('#sg'+i)?.classList.remove('lit')}};
    acts.again=async()=>{listener=null;await play();arm()};
-   await say(vary(['Listen carefully to this little song.','Here is another little song for you to listen to.','Now listen carefully to this song.']));await play();setPr('Sing it. Sign it. Then play it.');await say('Now sing it back and show the hand signs. Then play it on the piano.');
+   await say(vary(['Listen carefully to this little song.','Here is another little song for you to listen to.','Now listen carefully to this song.']));await play();setPr('Sing it. Then play it.');await say('Now sing it back with the key names. Then play it on the piano.');
    main.querySelector('.fb').insertAdjacentHTML('afterend',againBtn);if(practice==='p')hint(help);
    while(true){
      const ok=await wait(d=>{done=d;arm()});
-     if(ok){await fbSay('That is right. That song was '+pat.join(', ')+'.',300);return first}
+     if(ok){await fbSay('That is right. That song was '+tuneName(pat)+'.',300);return first}
      if(first)miss('2.1',pat.join('–'));first=false;tries++;
-     await teachEcho(pat,lastMiss.k,lastMiss.m,60,['so','mi','la'],playTo);hint(help);
-     if(tries>=3){await fbSay("Mi is on E, so is on G, and la is on A. Let's try a new one.",400);return false}
+     await teachEcho(pat,lastMiss.k,lastMiss.m,60,['G','E','A'],playTo);hint(help);
+     if(tries>=3){await fbSay("E, G and A are the three lit keys. Let's try a new one.",400);return false}
      setFb('');
    }},
    async together(){
-     q('Find la.',signs(['mi','so','la'])+kb(48,84));centerKb(66);
+     q('Find A.',signs(['E','G','A'])+kb(48,84));centerKb(66);
      $('#sg2').classList.add('lit');hint(x=>x%12===9);
-     await show('Find la.',0,'Now we play together. Find la. La is on A, and I have lit it for you. Play it, sing la, and show the la sign with your other hand.');await findKey(9,'la',null,[{pc:7,word:'so'},{pc:4,word:'mi'}]);
+     await show('Find A.',0,'Now we play together. Find A. I have lit it for you. Play it, and sing its name.');await findKey(9,'A',null,[{pc:7,word:'G'},{pc:4,word:'E'}]);
      $('#sg2').classList.remove('lit');hint(()=>false);
-     await show('Find la, with no light.',0,'Now find la again. There is no light to help you this time. La is on A, the very next white key after G.');await findKey(9,'la',null,[{pc:7,word:'so'},{pc:4,word:'mi'}]);
-     await echoTogether(['so','la','so'],['so','mi','la'],true);
-     await echoTogether(['so','la','so','mi'],['so','mi','la'],false);
+     await show('Find A, with no light.',0,'Now find A again. There is no light to help you this time. A is the very next white key after G.');await findKey(9,'A',null,[{pc:7,word:'G'},{pc:4,word:'E'}]);
+     await echoTogether(['G','A','G'],['G','E','A'],true);
+     await echoTogether(['G','A','G','E'],['G','E','A'],false);
    }},
- '2.2':{name:'Do, mi or so?',strand:'Ear',async intro(){
+ '2.2':{name:'C, E or G?',strand:'Ear',async intro(){
    q('Listen for the home note.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>');
-   await show('Listen for the home note.',0,'In this game, I will always play the home note first. The home note is do.');await home();
-   await show('Then one note.',0,'Then I will play one note. It might be do, mi or so. Listen to each one.');
-   for(const [s,t] of [['do','That was do. It sounds like home.'],['mi','That was mi. It is higher than do.'],['so','That was so. It is higher than mi.']]){
+   await show('Listen for the home note.',0,'In this game, I will always play the home note first. Our home note is C.');await home();
+   await show('Then one note.',0,'Then I will play one note. It might be C, E or G. Listen to each one.');
+   for(const [s,t] of [['C','That was C. It sounds like home.'],['E','That was E. It is higher than C.'],['G','That was G. It is higher than E.']]){
      setPic(signs([s]));setPr('Listen…');await home();note(SOL[s],0,1.2);$('#sg0').classList.add('lit');await nap(1300);await show('That was '+s+'.',700,t);
    }
-   setPic(signs(['so','mi','do']));await show('Not sure? Sing down to do.',0,'If you are not sure, sing the note, then sing down, one note at a time, until you reach the home note. Count the notes you sing. One note means do. Two notes mean mi. Three notes mean so.');
-   for(const [i,s] of [[0,'so'],[1,'mi'],[2,'do']]){$('#sg'+i).classList.add('lit');note(SOL[s],0,.75);await nap(850);$('#sg'+i).classList.remove('lit')}
-   await show('Now you try.',300,'Now it is your turn. After the home note, listen to the next note, sing it, and tap its hand sign.');await L['2.2'].q();
+   setPic(signs(['G','E','C']));await show('Not sure? Sing down to C.',0,'If you are not sure, sing the note, and then sing down through our three notes, G, E and C, until you reach the home note. Count the notes you sing. One note means C. Two notes mean E. Three notes mean G.');
+   for(const [i,s] of [[0,'G'],[1,'E'],[2,'C']]){$('#sg'+i).classList.add('lit');note(SOL[s],0,.75);await nap(850);$('#sg'+i).classList.remove('lit')}
+   await show('Now you try.',300,'Now it is your turn. After the home note, listen to the next note, sing it, and tap its name.');await L['2.2'].q();
    },
    async q(rev){
-   const s=pick(['do','mi','so']);
+   const s=pick(['C','E','G']);
    const both=async()=>{await home();note(SOL[s],0,1.2);await nap(1300)};
-   q('Listen.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>','<div class="answers" id="ab" style="align-items:flex-end;visibility:hidden">'+['do','mi','so'].map((x,j)=>'<button class="ans" data-v="'+x+'" style="margin-bottom:'+(j*36)+'px">'+SIGN[x]+'<span>'+x+'</span></button>').join('')+'</div>'+againBtn);
-   acts.again=both;await say(vary(['Listen to the home note, and then one more note. Which one is it?','Here is the home note, and then another note. Is it do, mi or so?','Listen carefully. Which note comes after the home note?']));await both();
-   setPr('Sing it.');await say('Now sing that note back.');await nap(2000);$('#ab').style.visibility='visible';setPr('Do, mi or so?');
+   q('Listen.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>','<div class="answers" id="ab" style="align-items:flex-end;visibility:hidden">'+['C','E','G'].map((x,j)=>'<button class="ans" data-v="'+x+'" style="margin-bottom:'+(j*36)+'px"><span class="ltr">'+x+'</span></button>').join('')+'</div>'+againBtn);
+   acts.again=both;await say(vary(['Listen to the home note, and then one more note. Which one is it?','Here is the home note, and then another note. Is it C, E or G?','Listen carefully. Which note comes after the home note?']));await both();
+   setPr('Sing it.');await say('Now sing that note back.');await nap(2000);$('#ab').style.visibility='visible';setPr('C, E or G?');
    const v=await tap(),ok=v===s;if(!ok)miss('2.2','heard '+s+', chose '+v);
    if(ok){main.querySelector('[data-v="'+s+'"]')?.classList.add('right');await fbSay('That is right. That note was '+s+'.',400)}
    else{const v2=await secondTry(both,'That is not quite right. Listen once more. Sing the note, then sing down to the home note, and count the notes you sing.'),ok2=v2===s;main.querySelector('[data-v="'+s+'"]')?.classList.add(ok2?'right':'show');
      if(ok2)await fbSay('That is right. That note was '+s+'.',400);
-     else{await fbSay('That note was '+s+'. Listen again to the home note, and then to '+s+'.');await both();const down={do:['do'],mi:['mi','do'],so:['so','mi','do']}[s];
-       if(down.length>1){await fbSay('Now sing down to do with the piano. Sing '+down.join(', then ')+'.');for(const x of down){note(SOL[x],0,.7);await nap(800)}await fbSay('That is '+NUMW[down.length]+' notes, so the first note was '+s+'.')}}}
+     else{await fbSay('That note was '+s+'. Listen again to the home note, and then to '+s+'.');await both();const down={C:['C'],E:['E','C'],G:['G','E','C']}[s];
+       if(down.length>1){await fbSay('Now sing down to C with the piano. Sing '+down.join(', then ')+'.');for(const x of down){note(SOL[x],0,.7);await nap(800)}await fbSay('That is '+NUMW[down.length]+' notes, so the first note was '+s+'.')}}}
    return ok},
    async together(){
-     q('Listen with me.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>','<div class="answers" style="align-items:flex-end">'+['do','mi','so'].map((x,j)=>'<button class="ans" data-v="'+x+'" style="margin-bottom:'+(j*36)+'px">'+SIGN[x]+'<span>'+x+'</span></button>').join('')+'</div>');
+     q('Listen with me.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>','<div class="answers" style="align-items:flex-end">'+['C','E','G'].map((x,j)=>'<button class="ans" data-v="'+x+'" style="margin-bottom:'+(j*36)+'px"><span class="ltr">'+x+'</span></button>').join('')+'</div>');
      await say('Now we do one together. Here is the home note, and then one more note.');await home();note(67,0,1.2);await nap(1300);
-     await say('Sing that note back. Now sing down, one note at a time, until you reach the home note. Count the notes you sing.');for(const x of ['so','mi','do']){const b=main.querySelector('[data-v="'+x+'"]');b?.classList.add('show');note(SOL[x],0,.8);await nap(950);b?.classList.remove('show')}
-     main.querySelector('[data-v="so"]')?.classList.add('show');await fbSay('You sang three notes: so, mi and do. Three notes means the first note was so. Tap the so sign.');
-     while(true){const v=await tap();if(v==='so'){main.querySelector('[data-v="so"]').classList.add('right');await fbSay('That is right. That note was so.',300);break}await fbSay('That is the '+v+' sign. The so sign is the one I have marked. Tap it.')}
+     await say('Sing that note back. Now sing down through G, E and C, until you reach the home note. Count the notes you sing.');for(const x of ['G','E','C']){const b=main.querySelector('[data-v="'+x+'"]');b?.classList.add('show');note(SOL[x],0,.8);await nap(950);b?.classList.remove('show')}
+     main.querySelector('[data-v="G"]')?.classList.add('show');await fbSay('You sang three notes: G, E and C. Three notes mean the first note was G. Tap G.');
+     while(true){const v=await tap();if(v==='G'){main.querySelector('[data-v="G"]').classList.add('right');await fbSay('That is right. That note was G.',300);break}await fbSay('That is '+v+'. G is the one I have marked. Tap it.')}
      await say('Now you try two on your own.');await L['2.2'].q();await L['2.2'].q();
    }},
  '2.3':{get name(){return (kid&&K().lessons['2.3']&&K().lessons['2.3'].group===2)?'All seven white keys':'C, D and E'},strand:'Keys',async intro(){
@@ -922,7 +911,7 @@ Object.assign(L,{
    }},
  '2.4':{name:'Middle C on two staffs',strand:'Reading',async intro(){
    q('Two staffs.',box(staff([],null,'treble').replace('class="staff"','class="staff sm"')+staff([],null,'bass').replace('class="staff"','class="staff sm"'))+kb(48,84));
-   await show('Two staffs.',0,'Music for the piano uses two staffs. The top one is the treble staff, for the higher notes. Its sign is called the treble clef. The bottom one is the bass staff, for the lower notes. Its sign is the bass clef.');
+   await show('Two staffs.',0,'Music for the piano uses two staffs. The top one is the treble staff, for the higher notes. The curly mark on it is called the treble clef. The bottom one is the bass staff, for the lower notes. The mark on it, with two dots, is called the bass clef.');
    q('This is middle C.',box(staff([{p:-2,a:1}],null,'treble').replace('class="staff"','class="staff sm"')+staff([{p:10,a:1}],null,'bass').replace('class="staff"','class="staff sm"'))+kb(48,84));centerKb(60);
    await show('This is middle C.',0,'This is middle C. It is the C nearest the middle of the piano. On many keyboards it sits just under the name of the keyboard.');
    hint(x=>x%12===0);await nap(400);await say('There are lots of Cs.');await nap(600);hint(x=>x===60);lightKey(60,1500);note(60,0,1.2);await show('This one is middle C.',400,'This one, in the middle, is middle C.');
@@ -951,15 +940,15 @@ Object.assign(L,{
        await findRead(N.m,nm,N.n,'middle C',{60:0,62:1,64:2,59:-1}[N.m]);hint(()=>false)}
    }}
 });
-const STAGES={1:{name:'High and low, so and mi',ear:['1.1','1.2'],kr:['1.3','1.4'],listen:'sing so–mi and do–mi–so–mi–do with hand signs'},2:{name:'Do is home, and the white keys',ear:['2.1','2.2'],kr:['2.3','2.4'],listen:'sing so–la–so–mi patterns with hand signs, and sing back do, mi or so after you play the home note'}};
+const STAGES={1:{name:'High and low, E and G',ear:['1.1','1.2'],kr:['1.3','1.4'],listen:'sing G–E and C–E–G–E–C with the key names'},2:{name:'C is home, and the white keys',ear:['2.1','2.2'],kr:['2.3','2.4'],listen:'sing G–A–G–E tunes with the key names, and sing back C, E or G after you play the home note'}};
 const stageOf=id=>+id.split('.')[0];
 /* ---------- Stage 3 lessons ---------- */
-const DEG={do:0,re:2,mi:4,fa:5,so:7,la:9,ti:11,hdo:12};
+const DEG={C:0,D:2,E:4,F:5,G:7,A:9,B:11,hC:12};
 const homeIn=async k=>{const d=60+k;chord([d-12,d,d+4,d+7],0,1.3,.55);await nap(1500);note(d,0,1.1,.6);await nap(1500)};
 const KEYNAME={0:'C',5:'F',7:'G'};
-const DOWN=s=>['la','so','mi','re','do'].slice(['la','so','mi','re','do'].indexOf(s));
-const PATS3=[['do','re','mi'],['mi','re','do'],['do','mi','so'],['so','mi','do'],['do','re','mi','re'],['so','la','so','mi'],['mi','so','la'],['do','re','do'],['la','so','mi','do'],['mi','re','do','re'],['so','mi','re','do']];
-const PATS3A=PATS3.filter(p=>p.every(s=>['do','re','mi'].includes(s)));
+const DOWN=s=>{const a=['A','G','F','E','D','C'];return a.slice(a.indexOf(s))};
+const PATS3=[['C','D','E'],['E','D','C'],['C','E','G'],['G','E','C'],['C','D','E','D'],['G','A','G','E'],['E','G','A'],['C','D','C'],['A','G','E','C'],['E','D','C','D'],['G','E','D','C']];
+const PATS3A=PATS3.filter(p=>p.every(s=>['C','D','E'].includes(s)));
 const RW=()=>store.fam.rw==='dum'?{one:'dum',two:'dum-da'}:{one:'ta',two:'ta-di'};
 const rwd=b=>b==='ta'?RW().one:b==='ti'?RW().two:'rest';
 const RHY=[['ta','ta','ta','ta'],['ta','ta','ti','ta'],['ti','ti','ta','ta'],['ti','ta','ti','ta'],['ti','ti','ti','ta'],['ta','ta','ti','ti'],['ta','ti','ta','ta'],['ti','ta','ta','ta']];
@@ -1010,72 +999,68 @@ async function tapCard(card,withNotes){
 }
 const markBeat=(res,card)=>setPic(rhySvg(card,res.beat));
 const PAD='<div class="answers"><button class="ans" data-pad="1" style="min-width:220px;min-height:130px"><span>Tap</span></button></div>';
-function staff3(notes,soP){
-  const y=p=>112-p*18;let h='<svg class="staff" viewBox="0 0 560 170" role="img" aria-label="three-line staff">';
-  for(let i=0;i<3;i++)h+='<line x1="20" x2="540" y1="'+y(i*2)+'" y2="'+y(i*2)+'"/>';
-  h+='<rect x="24" y="'+(y(soP)-15)+'" width="44" height="30" rx="8" fill="var(--bg)" stroke="var(--lead)" stroke-width="2"/><text x="46" y="'+(y(soP)+7)+'" text-anchor="middle" style="font:700 20px Andika,sans-serif;fill:var(--lead)">so</text>';
-  notes.forEach((n,i)=>{const x=160+i*100;h+='<ellipse class="nh'+(n.a?' a':'')+'" cx="'+x+'" cy="'+y(n.p)+'" rx="15.5" ry="11" transform="rotate(-20 '+x+' '+y(n.p)+')"/>'});
-  return h+'</svg>';
-}
-const SOPOS=[2,4,1];const posOf=(s,soP)=>soP+{so:0,mi:-2,la:1}[s];
-const PATS36=[['so','mi'],['so','mi','so'],['so','la','so','mi'],['mi','so','la'],['la','so','mi'],['so','so','la','so'],['mi','mi','so'],['so','la','so']];
+/* 3.6: notes near treble G on the treble staff. p is the place on the staff: 0 is the bottom line */
+const NEARG={E:0,F:1,G:2,A:3,B:4};
+const nearG=(pat,hl=-1)=>mstaff(pat.map((s,i)=>({x:190+i*92,ps:[NEARG[s]],a:i===hl})),'treble');
+const NEARW={E:'This note is on the line just below the treble G line. That is a skip below G, so it is E.',F:'This note is in the space just below the treble G line. That is a step below G, so it is F.',G:'This note is on the line that the treble clef curls around, so it is G.',A:'This note is in the space just above the treble G line. That is a step above G, so it is A.',B:'This note is on the line just above the treble G line. That is a skip above G, so it is B.'};
+const PATS36B=[['G','F','E'],['E','F','G'],['G','A','B'],['B','A','G'],['G','B','G'],['E','G','B'],['G','F','G','A'],['B','G','E'],['A','G','F','E'],['G','A','B','G']];
+const PATS36=[['G','E'],['G','E','G'],['G','A','G','E'],['E','G','A'],['A','G','E'],['G','G','A','G'],['E','E','G'],['G','A','G']];
 function echoKeys(pcs,onStep){return wait(d=>{let k=0;listener=m=>{if(m%12===pcs[k]){onStep&&onStep(k);k++;if(k===pcs.length){listener=null;d(true)}}else{lastMiss={k,m};listener=null;d(false)}}})}
 const singPause=async(t,sp)=>{setPr('Sing it.');await say(sp||'Now sing that note back.');await nap(2500);setPr(t)};
 function lvlUp(id,r){const st=lst(id),d=today();if(r>=8){st.d8=st.d8||[];if(!st.d8.includes(d))st.d8.push(d)}return st}
 Object.assign(L,{
- '3.1':{name:'Do, re, mi, so or la?',strand:'Ear',async intro(){
-   q('Meet re.',signs(['do','re','mi'])+kb(48,84));centerKb(62);
-   await show('Meet re.',0,'Today we will meet one more note. Its name is re.');
-   $('#sg1').classList.add('lit');note(62,0,1);await show('This is re.',300,'This is re. Hold your hand flat, palm down, and tilt it so your fingers point up a little, just above do.');
-   note(62,0,.9);await nap(1000);note(62,0,.9);await show('Now show me the re sign with your hand.',2000,'Now show me the re sign with your hand.');$('#sg1').classList.remove('lit');
-   await show('Re is between do and mi.',0,'Re sits between do and mi. Listen to do, re and mi.');
+ '3.1':{name:'C, D, E, G or A?',strand:'Ear',async intro(){
+   q('Listen for D.',signs(['C','D','E'])+kb(48,84));centerKb(62);
+   await show('Listen for D.',0,'Today we will listen for one more note. It is D.');
+   $('#sg1').classList.add('lit');hint(m=>m%12===2);lightKey(62,900);note(62,0,1);await show('This is D.',600,'This is D. It is the white key between C and E.');
+   note(62,0,.9);await nap(1000);note(62,0,.9);await show('Now sing D with the piano.',2000,'Now sing D with the piano.');$('#sg1').classList.remove('lit');hint(()=>false);
+   await show('D is between C and E.',0,'D sits between C and E. Listen to C, D and E.');
    for(const [i,m] of [[0,60],[1,62],[2,64]]){$('#sg'+i).classList.add('lit');lightKey(m,600);note(m,0,.7);await nap(800);$('#sg'+i).classList.remove('lit')}
-   hint(m=>m%12===2);note(62,0,1);await show('Today, re is on D.',600,'Today, re lives on D, the very next white key after C.');hint(()=>false);
-   q('Five notes.',signs(['do','re','mi','so','la']));
-   await show('Now you know five notes.',0,'Now you know five notes: do, re, mi, so and la. After the home note, I will play one of them. Guess which one it is. Then sing down from your guess to do, and check that your do matches the home note.');
+   q('Five notes.',signs(['C','D','E','G','A']));
+   await show('Five notes.',0,'You will listen for five notes: C, D, E, G and A. After the home note, I will play one of them. Guess which one it is. Then sing down from your guess to C, and check that your C matches the home note.');
    await homeIn(0);$('#sg4').classList.add('lit');note(69,0,1.1);await nap(1300);
-   await show('Sing it, then sing down.',300,'That note was la. Sing it, and then sing down through so, mi and re, all the way to do.');
-   for(const [i,s] of [[4,'la'],[3,'so'],[2,'mi'],[1,'re'],[0,'do']]){main.querySelectorAll('.sg').forEach(x=>x.classList.remove('lit'));$('#sg'+i).classList.add('lit');note(SOL[s],0,.65);await nap(720)}
+   await show('Sing it, then sing down.',300,'That note was A. Sing it, and then sing down through G, F, E and D, all the way to C.');
+   for(const [i,s] of [[4,'A'],[3,'G'],[2,'E'],[1,'D'],[0,'C']]){main.querySelectorAll('.sg').forEach(x=>x.classList.remove('lit'));$('#sg'+i).classList.add('lit');note(SOL[s],0,.65);await nap(720)}
    main.querySelectorAll('.sg').forEach(x=>x.classList.remove('lit'));
-   await show('Guess, then sing down to check.',300,'Re is a new note on the way down to do, so counting no longer works. Here is a better way. First, guess the note. Then sing down from your guess, saying the names, until you reach do. If your do matches the home note, your guess was right.');
+   await show('Guess, then sing down to check.',300,'Now there are more notes to choose from, so here is a better way to be sure. First, guess the note. Then sing down from your guess, saying the names, until you reach C. If your C matches the home note, your guess was right.');
    await show('Now you try.',300,'Now it is your turn.');await L['3.1'].q();
    },
    async q(){
-   const set=['do','re','mi','so','la'],s=pick(set);
+   const set=['C','D','E','G','A'],s=pick(set);
    const both=async()=>{await homeIn(0);note(SOL[s],0,1.2);await nap(1300)};
-   q('Listen.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>','<div class="answers" id="ab" style="align-items:flex-end;visibility:hidden">'+set.map(x=>'<button class="ans" data-v="'+x+'" style="min-width:min(18vw,130px);margin-bottom:'+Math.round(LIFT[x]*.55)+'px">'+SIGN[x]+'<span>'+x+'</span></button>').join('')+'</div>'+againBtn);
+   q('Listen.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>','<div class="answers" id="ab" style="align-items:flex-end;visibility:hidden">'+set.map(x=>'<button class="ans" data-v="'+x+'" style="min-width:min(18vw,130px);margin-bottom:'+Math.round(LIFT[x]*.55)+'px"><span class="ltr">'+x+'</span></button>').join('')+'</div>'+againBtn);
    acts.again=both;await say(vary(['Listen to the home note, and then one more note. Which one is it?','Here is the home note, and then another note. Which of the five is it?','Listen carefully. Which note comes after the home note?']));await both();
-   await singPause('Which note was it?','Now sing that note back. Guess its name, and then sing down to do to check.');$('#ab').style.visibility='visible';
+   await singPause('Which note was it?','Now sing that note back. Guess its name, and then sing down to C to check.');$('#ab').style.visibility='visible';
    const v=await tap(),ok=v===s;if(!ok)miss('3.1','heard '+s+', chose '+v);
    if(ok){markAns(s,'right');await fbSay('That is right. That note was '+s+'.',400)}
-   else{const v2=await secondTry(both,'That is not quite right. This note is '+cmpS(s,v)+' than '+v+'. Listen once more. Make a new guess, and sing down to do to check it.'),ok2=v2===s;markAns(s,ok2?'right':'show');
+   else{const v2=await secondTry(both,'That is not quite right. This note is '+cmpS(s,v)+' than '+v+'. Listen once more. Make a new guess, and sing down to C to check it.'),ok2=v2===s;markAns(s,ok2?'right':'show');
      if(ok2)await fbSay('That is right. That note was '+s+'.',400);
      else{await fbSay('That note was '+s+'. Listen again to the home note, and then to '+s+'.');await both();const dn=DOWN(s);
-       if(dn.length>1){await fbSay('Now sing down to do with the piano. Sing '+dn.join(', then ')+'.');for(const x of dn){note(SOL[x],0,.6);await nap(700)}}
-       else await fbSay('Do is the home note itself, so there is nothing to sing down.')}}
+       if(dn.length>1){await fbSay('Now sing down to C with the piano. Sing '+dn.join(', then ')+'.');for(const x of dn){note(SOL[x],0,.6);await nap(700)}}
+       else await fbSay('C is the home note itself, so there is nothing to sing down.')}}
    return ok},
    done(r){lvlUp('3.1',r);return r>=9},
    async together(){
-     const O=[{pc:0,word:'do'},{pc:4,word:'mi'},{pc:7,word:'so'},{pc:9,word:'la'}];
-     q('Find re.',signs(['do','re','mi'])+kb(48,84));centerKb(62);$('#sg1').classList.add('lit');hint(x=>x%12===2);
-     await show('Find re.',0,'Now we play together. Find re. Re is on D, and I have lit it for you. Play it, sing re, and show the re sign with your other hand.');await findKey(2,'re',null,O);
+     const O=[{pc:0,word:'C'},{pc:4,word:'E'},{pc:7,word:'G'},{pc:9,word:'A'}];
+     q('Find D.',signs(['C','D','E'])+kb(48,84));centerKb(62);$('#sg1').classList.add('lit');hint(x=>x%12===2);
+     await show('Find D.',0,'Now we play together. Find D. I have lit it for you. Play it, and sing its name.');await findKey(2,'D',null,O);
      $('#sg1').classList.remove('lit');hint(()=>false);
-     await show('Find re, with no light.',0,'Now find re again. There is no light to help you this time. Re is on D, between do and mi.');await findKey(2,'re',null,O);
-     const set=['do','re','mi','so','la'];
-     q('Listen with me.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>','<div class="answers" style="align-items:flex-end">'+set.map(x=>'<button class="ans" data-v="'+x+'" style="min-width:min(18vw,130px);margin-bottom:'+Math.round(LIFT[x]*.55)+'px">'+SIGN[x]+'<span>'+x+'</span></button>').join('')+'</div>');
+     await show('Find D, with no light.',0,'Now find D again. There is no light to help you this time. D is the white key between C and E.');await findKey(2,'D',null,O);
+     const set=['C','D','E','G','A'];
+     q('Listen with me.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>','<div class="answers" style="align-items:flex-end">'+set.map(x=>'<button class="ans" data-v="'+x+'" style="min-width:min(18vw,130px);margin-bottom:'+Math.round(LIFT[x]*.55)+'px"><span class="ltr">'+x+'</span></button>').join('')+'</div>');
      await say('Now we do one together. Here is the home note, and then one more note.');await homeIn(0);note(64,0,1.2);await nap(1300);
-     await say('Sing that note back. I think it might be mi. Let’s check. Sing down from mi with the piano. It goes mi, re, do.');
-     for(const x of ['mi','re','do']){markAns(x,'show');note(SOL[x],0,.8);await nap(950);main.querySelector('[data-v="'+x+'"]')?.classList.remove('show')}
-     markAns('mi','show');await fbSay('That do matched the home note, so the guess was right. The note was mi. Tap the mi sign.');
-     while(true){const v=await tap();if(v==='mi'){markAns('mi','right');await fbSay('That is right. That note was mi.',300);break}await fbSay('That is the '+v+' sign. The mi sign is the one I have marked. Tap it.')}
+     await say('Sing that note back. I think it might be E. Let’s check. Sing down from E with the piano. It goes E, D, C.');
+     for(const x of ['E','D','C']){markAns(x,'show');note(SOL[x],0,.8);await nap(950);main.querySelector('[data-v="'+x+'"]')?.classList.remove('show')}
+     markAns('E','show');await fbSay('That C matched the home note, so the guess was right. The note was E. Tap E.');
+     while(true){const v=await tap();if(v==='E'){markAns('E','right');await fbSay('That is right. That note was E.',300);break}await fbSay('That is '+v+'. E is the one I have marked. Tap it.')}
      await say('Now you try two on your own.');await L['3.1'].q();await L['3.1'].q();
    }},
 
  '3.2':{name:'Sing it back',strand:'Ear',async intro(){
    q('Listen, sing, then play.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>'+kb(48,84));centerKb(64);
-   await show('Listen, sing, then play.',0,'In this game, I will play a little tune without its names. Your job is to sing it back with the names and the hand signs. Then play it on the piano. Do is on C.');
+   await show('Listen, sing, then play.',0,'In this game, I will play a little tune without its names. Your job is to sing it back with the key names. Then play it on the piano. The home note is C.');
    await homeIn(0);for(const m of [60,62,64]){note(m,0,.6);await nap(700)}
-   setPic(signs(['do','re','mi']));await show('Do, re, mi.',300,'That tune was do, re, mi. Here it is again with the hand signs. Sing do, re, mi along with the piano.');
+   setPic(signs(['C','D','E']));await show('C, D, E.',300,'That tune was C, D, E. Here it is again. Sing C, D, E along with the piano.');
    for(const [i,m] of [[0,60],[1,62],[2,64]]){$('#sg'+i).classList.add('lit');lightKey(m,600);note(m,0,.6);await nap(750);$('#sg'+i).classList.remove('lit')}
    await show('Now you try.',300,'Now it is your turn.');await L['3.2'].q('p');
    },
@@ -1084,47 +1069,47 @@ Object.assign(L,{
    const tune=async()=>{for(const s of pat){note(SOL[s],0,.6);await nap(700)}};
    q('Listen.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>'+kb(48,84));centerKb(64);
    await say(vary(['Here is the home note, and then a little tune for you to listen to.','Listen to the home note, and then the tune.']));await homeIn(0);await tune();
-   await singPause('Sing it. Then play it. Do is on C.','Now sing the tune back with the names and the signs. Then play it on the piano. Remember, do is on C.');
+   await singPause('Sing it. Then play it.','Now sing the tune back with the key names. Then play it on the piano. The home note, C, is lit.');
    main.querySelector('.fb').insertAdjacentHTML('afterend',againBtn);acts.again=async()=>{await homeIn(0);await tune()};
    hint(m=>m===60||(practice==='p'&&[0,2,4,7,9].includes(m%12)));
-   return echoQ('3.2',pat,['do','re','mi','so','la'],{after:async()=>setPic(signs(pat)),reveal:()=>setPic(signs(pat)),clue:earClue(pat,60,tune),keep:m=>m===60});
+   return echoQ('3.2',pat,['C','D','E','G','A'],{after:async()=>setPic(signs(pat)),reveal:()=>setPic(signs(pat)),clue:earClue(pat,60,tune),keep:m=>m===60});
    },
    done(r){lvlUp('3.2',r);return r>=9},
    async together(){
-     await echoTogether(['do','re','mi'],['do','re','mi','so','la'],true);
-     await echoTogether(['mi','re','do'],['do','re','mi','so','la'],false);
-     await say('This time I will hide the names and the signs. Use your ears to find the notes.');await L['3.2'].q();
+     await echoTogether(['C','D','E'],['C','D','E','G','A'],true);
+     await echoTogether(['E','D','C'],['C','D','E','G','A'],false);
+     await say('This time I will hide the names. Use your ears to find the notes.');await L['3.2'].q();
    }},
 
- '3.3':{name:'Do can move',strand:'Keys',async intro(){
+ '3.3':{name:'A tune can move',strand:'Keys',async intro(){
    const st=lst('3.3'),keys=st.lvl>=2?[0,7,5]:[0,7];
-   q('Do can live on any key.',kb(48,84));centerKb(64);
-   await show('Do can live on any key.',0,'Do does not always live on C. Do is wherever the home note is. Listen to the same five notes, do, re, mi, so, la, from '+(keys.length===3?'three':'two')+' different homes.');
-   for(const k of keys){const d=60+k;hint(m=>m===d);await show('Do on '+KEYNAME[k]+'.',0,'Here, do is on '+KEYNAME[k]+'.');await homeIn(k);
-     for(const s of ['do','re','mi','so','la']){const m=d+DEG[s];lightKey(m,500);note(m,0,.5);await nap(560)}await nap(400)}
+   q('A tune can start on any key.',kb(48,84));centerKb(64);
+   await show('A tune can start on any key.',0,'The home note is not always C. Any key can be home. Listen to the same tune from '+(keys.length===3?'three':'two')+' different homes.');
+   for(const k of keys){const d=60+k;hint(m=>m===d);await show('Home is '+KEYNAME[k]+'.',0,'Here, the home note is '+KEYNAME[k]+'.');await homeIn(k);
+     for(const s of ['C','D','E','G','A']){const m=d+DEG[s];lightKey(m,500);note(m,0,.5);await nap(560)}await nap(400)}
    hint(()=>false);await show('The same tune, a new home.',500,'It sounded like the same tune each time. Only the home note moved.');
-   await show('Now you try.',300,'Now it is your turn. I have lit up do to help you.');await L['3.3'].q();
+   await show('Now you try.',300,'Now it is your turn. I have lit up the home note to help you.');await L['3.3'].q();
    },
    async q(){
    const st=lst('3.3'),lv=st.lvl||1,k=pick(lv>=2?[0,7,5]:[0,7]),d=60+k,pat=pick(lv>=2?PATS3:PATS3A),pcs=pat.map(s=>(d+DEG[s])%12);
    const tune=async()=>{for(const s of pat){note(d+DEG[s],0,.6);await nap(700)}};
-   q('Do is on '+KEYNAME[k]+'.',signs(pat)+kb(48,84));centerKb(d);hint(m=>m===d);
-   await say('This time, do lives on '+KEYNAME[k]+'. Here is the home note.');await homeIn(k);
+   q('Home is '+KEYNAME[k]+'.',signs(pat,d)+kb(48,84));centerKb(d);hint(m=>m===d);
+   await say('This time, the home note is '+KEYNAME[k]+'. Listen.');await homeIn(k);
    for(let i=0;i<pat.length;i++){$('#sg'+i)?.classList.add('lit');note(d+DEG[pat[i]],0,.6);await nap(700);$('#sg'+i)?.classList.remove('lit')}
-   setPr('Play it with do on '+KEYNAME[k]+'.');await say('Now play it, with do on '+KEYNAME[k]+'.');
+   setPr('Now play it. Home is '+KEYNAME[k]+'.');await say('Now sing the key names, and play the tune. The home note is '+KEYNAME[k]+'.');
    main.querySelector('.fb').insertAdjacentHTML('afterend',againBtn);acts.again=async()=>{await homeIn(k);await tune()};
-   return echoQ('3.3',pat,['do','re','mi','so','la'],{doMidi:d,what:'do on '+KEYNAME[k],keep:m=>m===d,right:'That is right. You played '+pat.join(', ')+' with do on '+KEYNAME[k]+'.',after:async()=>{}});
+   return echoQ('3.3',pat,['C','D','E','G','A'],{doMidi:d,what:'home on '+KEYNAME[k],keep:m=>m===d,right:'That is right. You played '+tuneName(pat,d)+'.',after:async()=>{}});
    },
    done(r){const st=lvlUp('3.3',r);if(r>=8&&(st.lvl||1)<2){st.lvl=2;st.intros=0;return false}return (st.lvl||1)>=2&&r>=9},
    async together(){
-     const k=(lst('3.3').lvl||1)>=2?5:7,d=60+k,KN=KEYNAME[k],O=x=>['do','re','mi'].filter(y=>y!==x).map(y=>({pc:(d+DEG[y])%12,word:y}));
-     q('Do is on '+KN+'.',signs(['do','re','mi'])+kb(48,84));centerKb(d+4);
-     await say('Now we play together. This time, do is on '+KN+'. Here is the home note.');await homeIn(k);
-     for(const [i,x,t] of [[0,'do','I have lit do for you. Play it, and sing do.'],[1,'re','Re is the very next white key to the right of do. I have lit it for you. Play it, and sing re.'],[2,'mi','Mi is the very next white key to the right of re. I have lit it for you. Play it, and sing mi.']]){
-       $('#sg'+i).classList.add('lit');hint(y=>y===d+DEG[x]);setPr('Find '+x+'.');await say(t);await findKey((d+DEG[x])%12,x,null,O(x));$('#sg'+i).classList.remove('lit')}
+     const k=(lst('3.3').lvl||1)>=2?5:7,d=60+k,KN=KEYNAME[k],O=x=>['C','D','E'].filter(y=>y!==x).map(y=>({pc:(d+DEG[y])%12,word:SN(y,d)}));
+     q('Home is '+KN+'.',signs(['C','D','E'],d)+kb(48,84));centerKb(d+4);
+     await say('Now we play together. This time, the home note is '+KN+'. Listen.');await homeIn(k);
+     for(const [i,x] of [[0,'C'],[1,'D'],[2,'E']]){const w=SN(x,d);
+       $('#sg'+i).classList.add('lit');hint(y=>y===d+DEG[x]);setPr('Find '+w+'.');await say(i?w+' is the very next white key to the right of '+SN(['C','D'][i-1],d)+'. I have lit it for you. Play it, and sing its name.':'I have lit the home note, '+w+'. Play it, and sing its name.');await findKey((d+DEG[x])%12,w,null,O(x));$('#sg'+i).classList.remove('lit')}
      hint(()=>false);
-     await echoTogether(['do','re','mi'],['do','re','mi','so','la'],true,d);
-     await echoTogether(['mi','re','do'],['do','re','mi','so','la'],false,d);
+     await echoTogether(['C','D','E'],['C','D','E','G','A'],true,d);
+     await echoTogether(['E','D','C'],['C','D','E','G','A'],false,d);
    }},
 
  '3.4':{name:'Treble G and bass F',strand:'Reading',async intro(){
@@ -1191,45 +1176,44 @@ Object.assign(L,{
        const b=await tapCard(card);if(b.ok)await fbSay('That is right. It was nice and steady.',300);else{markBeat(b,card);await fbSay(whyBeat(b,card)+' Listen to how it goes. It goes '+words+'.');await playCard(card,true)}}
    },
    done(r){const st=lvlUp('3.5',r);if(r>=8&&!st.rest){st.rest=true;st.intros=0;return false}return !!st.rest&&r>=9}},
- '3.6':{name:'So, mi and la on the staff',strand:'Reading',async intro(){
-   q('So is marked.',box(staff3([{p:2,a:1}],2)));
-   await show('So is marked.',0,'Here is a small staff with three lines. The little word so shows where so is. Today, so is on the middle line.');note(67,0,1);await nap(1100);
-   setPic(staff3([{p:2},{p:0,a:1}],2));await show('Mi is a skip below.',0,'Mi is a skip below so. If so is on a line, mi is on the line just below. Listen to so, and then to mi.');note(67,0,.7);note(64,.8,.9);await nap(1800);
-   setPic(staff3([{p:2},{p:3,a:1}],2));await show('La is a step above.',0,'La is one step above so. If so is on a line, la is in the space just above. Listen to so, and then to la.');note(67,0,.7);note(69,.8,.9);await nap(1800);
-   setPic(staff3([{p:2},{p:0},{p:2},{p:3,a:1}],2));await show('Read it: so, mi, so, la.',0,'Now read this little tune: so, mi, so, la. Sing it, then play it.');
-   for(const m of [67,64,67,69]){note(m,0,.6);await nap(700)}
-   if(lst('3.6').moved){setPic(staff3([{p:4},{p:2},{p:4},{p:5,a:1}],4));await show('So can move.',0,'So does not always sit on the middle line. Look where the little word so is. Mi is still a skip below, and la is still a step above.')}
-   await show('Now you try.',300,'Now it is your turn. Read the notes, sing them with the names, then play them.');await L['3.6'].q();
+ '3.6':{name:'Read the notes near treble G',strand:'Reading',async intro(){
+   q('Start at treble G.',box(nearG(['G'],0)));
+   await show('Start at treble G.',0,'You know treble G. It is on the line that the treble clef curls around. When you know one note, you can read the notes around it.');note(67,0,1);await nap(1100);
+   setPic(nearG(['G','E'],1));await show('E is a skip below G.',0,'E is a skip below G. G is on a line, and E is on the line just below. Listen to G, and then to E.');note(67,0,.7);note(64,.8,.9);await nap(1800);
+   setPic(nearG(['G','A'],1));await show('A is a step above G.',0,'A is a step above G. G is on a line, and A is in the space just above. Listen to G, and then to A.');note(67,0,.7);note(69,.8,.9);await nap(1800);
+   if(lst('3.6').moved){setPic(nearG(['G','F'],1));await show('F is a step below G.',0,'F is a step below G, in the space just below. Listen to G, and then to F.');note(67,0,.7);note(65,.8,.9);await nap(1800);
+     setPic(nearG(['G','B'],1));await show('B is a skip above G.',0,'B is a skip above G, on the line just above. Listen to G, and then to B.');note(67,0,.7);note(71,.8,.9);await nap(1800)}
+   setPic(nearG(['G','E','G','A']));await show('Read it: G, E, G, A.',0,'Now read this little tune: G, E, G, A. Sing the names with the piano.');
+   for(const [j,m] of [67,64,67,69].entries()){setPic(nearG(['G','E','G','A'],j));note(m,0,.6);await nap(700)}
+   await show('Now you try.',300,'Now it is your turn. Read the notes, sing their names, then play them.');await L['3.6'].q();
    },
    async q(){
-   const st=lst('3.6'),soP=st.moved?pick(SOPOS):2,pat=pick(PATS36),pcs=pat.map(s=>SOL[s]%12);
-   q('Read it.',box(staff3(pat.map(s=>({p:posOf(s,soP)})),soP))+kb(48,84));centerKb(65);
+   const mv=lst('3.6').moved,pat=pick(mv?PATS36.concat(PATS36B):PATS36);
+   q('Read it.',box(nearG(pat))+kb(48,84));centerKb(65);
    await say(vary(['Read these notes. Sing them with their names, then play them.','Here is a new tune to read. Sing it first, then play it.']));
    await singPause('Now play it.','Sing it with the names.');
-   const draw=i=>setPic(staff3(pat.map((s,j)=>({p:posOf(s,soP),a:j===i})),soP));
-   return echoQ('3.6',pat,['so','mi','la'],{mark:draw,after:async playTo=>playTo(pat.length-1),keep:()=>false,clue:async(k,m)=>{draw(k);markMiss(m,true);await fbSay(okBefore(k)+'Look once more at the '+ORD[k]+' note. Is it so, or a skip below so, or a step above so? Now play the tune again from the start.');markMiss(m,false)}});
+   const draw=i=>setPic(nearG(pat,i));
+   return echoQ('3.6',pat,['E','F','G','A','B'],{mark:draw,after:async playTo=>playTo(pat.length-1),keep:()=>false,clue:async(k,m)=>{draw(k);markMiss(m,true);await fbSay(okBefore(k)+'Look once more at the '+ORD[k]+' note. Start at the treble G line. Is the note on that line, or is it a step or a skip away? Now play the tune again from the start.');markMiss(m,false)}});
    },
-   done(r){const st=lvlUp('3.6',r);if(!st.moved&&(st.d8||[]).length>=2){st.moved=true;st.intros=0}return r>=9},
+   done(r){const st=lvlUp('3.6',r);if(!st.moved&&(st.d8||[]).length>=2){st.moved=true;st.intros=0;return false}return !!st.moved&&r>=9},
    async together(){
-     const soP=lst('3.6').moved?4:2,O=x=>['so','mi','la'].filter(y=>y!==x).map(y=>({pc:SOL[y]%12,word:y}));
-     q('Read one note at a time.',box(staff3([{p:soP,a:1}],soP))+kb(48,84));centerKb(65);
-     for(const [x,t] of [['so','Now we read together. This note is next to the little word so. That means this note is so. So is on G, and I have lit it for you. Play it, and sing so.'],['mi','This note is a skip below so, which means it is mi. Mi is on E, and I have lit it for you. Play it, and sing mi.'],['la','This note is a step above so, which means it is la. La is on A, and I have lit it for you. Play it, and sing la.']]){
-       setPic(staff3([{p:posOf(x,soP),a:1}],soP));hint(m=>m===SOL[x]);await say(t);await findKey(SOL[x]%12,x,null,O(x))}
-     hint(()=>false);await say('Now there are no lights to help you. Look at each note, sing its name, and play it.');
-     for(const x of ['so','la','mi']){setPic(staff3([{p:posOf(x,soP),a:1}],soP));await say(x==='so'?'Read this note, and play it.':'Now read this one, and play it.');
-       await findKey(SOL[x]%12,x,()=>({so:'This note is next to the little word so, which means it is so.',mi:'This note is a skip below so, which means it is mi.',la:'This note is a step above so, which means it is la.'}[x])+' '+x[0].toUpperCase()+x.slice(1)+' is on '+NOTE_NAME(SOL[x])+'.')}
+     const set=lst('3.6').moved?['G','F','B']:['G','E','A'],O=x=>set.filter(y=>y!==x).map(y=>({pc:SOL[y]%12,word:y}));
+     q('Read one note at a time.',box(nearG(['G'],0))+kb(48,84));centerKb(65);
+     for(const [i,x] of set.entries()){setPic(nearG([x],0));hint(m=>m===SOL[x]);setPr('Find '+x+'.');await say((i===0?'Now we read together. ':'')+NEARW[x]+' I have lit its key for you. Play it, and sing its name.');await findKey(SOL[x]%12,x,null,O(x))}
+     hint(()=>false);setPr('Read one note at a time.');await say('Now there are no lights to help you. Look at each note, sing its name, and play it.');
+     for(const x of [set[0],set[2],set[1]]){setPic(nearG([x],0));await say(x==='G'?'Read this note, and play it.':'Now read this one, and play it.');await findKey(SOL[x]%12,x,()=>NEARW[x])}
      await say('Now read a whole tune on your own.');await L['3.6'].q();
    }}
 
 });
-STAGES[3]={name:'Five notes and moving do',ear:['3.1','3.2'],kr:['3.4','3.6','3.5','3.3'],phases:[['3.1','3.4'],['3.2','3.6'],['3.5'],['3.3']],listen:'sing do, re, mi, so and la with hand signs, sing back the tunes in Sing it back, and say the rhythm words out loud while tapping'};
+STAGES[3]={name:'Five notes, and tunes that move',ear:['3.1','3.2'],kr:['3.4','3.6','3.5','3.3'],phases:[['3.1','3.4'],['3.2','3.6'],['3.5'],['3.3']],listen:'sing C, D, E, G and A by name after you play the home note, sing back the tunes in Sing it back, and say the rhythm words out loud while tapping'};
 function unlocked(stg){const S=STAGES[stg];if(!S.phases)return null;const ok=new Set();for(const ph of S.phases){ph.forEach(i=>ok.add(i));if(!ph.every(i=>(K().lessons[i]&&(K().lessons[i].d8||[]).length)||(K().lessons[i]&&K().lessons[i].mastered)))break}return ok}
 /* ---------- Stages 4 to 6 ---------- */
 const NUMW=['zero','one','two','three','four','five','six','seven','eight','nine','ten'];
 const qLine=id=>{const n=L[id].n||10;return L[id].unit==='loop'?'You will play it '+NUMW[n]+' times.':L[id].unit==='tune'?'There are '+NUMW[n]+' tunes to read.':'There are '+NUMW[n]+' questions.'};
 const qCount=id=>{const n=L[id].n||10;return L[id].unit==='loop'?NUMW[n]+' rounds':L[id].unit==='tune'?NUMW[n]+' tunes':NUMW[n]+' questions'};
-const ALL7=['do','re','mi','fa','so','la','ti'];
-const LEAN={ti:'Ti leans up to high do.',fa:'Fa leans down to mi.'};
+const ALL7=['C','D','E','F','G','A','B'];
+const LEAN={B:'B leans up to the next C.',F:'F leans down to E.'};
 /* a chord is the keys pressed for it, plus any key the child kept down from the last chord. Each letter counts once. */
 function collect(n,want){return wait(d=>{const fresh=[];let t=0;
   const add=(a,m)=>{if(!a.some(x=>x%12===m%12))a.push(m);return a};
@@ -1273,56 +1257,56 @@ async function sharpFlat(w,k,label,pc,together){let tries=0;const rule=(k==='sha
 const TP=p=>diat(64,p),BP=p=>diat(43,p);
 const TUNES45=[[0,1,2,3,4,3,2],[4,3,2,1,0,1,0],[0,2,4,2,0,1,0],[2,2,3,4,4,3,2],[4,4,3,2,1,1,0],[0,1,2,0,2,3,4],[2,1,0,1,2,2,2],[4,2,3,1,2,1,0],[0,0,1,2,1,1,0],[2,3,4,3,2,1,0]];
 Object.assign(L,{
- '4.1':{name:'Fa and ti',strand:'Ear',async intro(){
-   q('Meet fa and ti.',signs([...ALL7,'hdo'])+kb(48,84));centerKb(65);
-   await show('Meet fa and ti.',0,'You know five notes. Today we meet the last two: fa and ti. They are called leaning notes, because they want to move to the note next to them.');
-   $('#sg3').classList.add('lit');note(65,0,1);await show('This is fa.',300,'This is fa. Make a fist and point your thumb down, just above mi, at the top of your chest.');
-   note(65,0,.8);await nap(900);note(64,0,1);await show('Fa leans down to mi.',800,'Fa leans down to mi. Listen to fa, and then to mi.');$('#sg3').classList.remove('lit');
-   $('#sg6').classList.add('lit');note(71,0,1);await show('This is ti.',300,'This is ti. Make a fist, and point your pointing finger up and to the side, at the height of your forehead.');
-   $('#sg6').classList.remove('lit');$('#sg7').classList.add('lit');note(72,0,1);await show('High do.',500,'After ti, we reach do again, higher up. We call it high do. Its sign is a fist again, just above your head.');$('#sg7').classList.remove('lit');
-   $('#sg6').classList.add('lit');note(71,0,.8);await nap(900);$('#sg6').classList.remove('lit');$('#sg7').classList.add('lit');note(72,0,1);await show('Ti leans up to high do.',800,'Ti leans up to high do. Listen to ti, and then to high do.');$('#sg7').classList.remove('lit');
-   hint(m=>m===65||m===71);await show('Today, fa is on F and ti is on B.',600,'Today, fa lives on F and ti lives on B.');hint(()=>false);
-   await show('A scale.',0,'When we play the notes in order, step by step, from do up to high do, we call it a scale. Here are all seven: do, re, mi, fa, so, la, ti, and then high do.');
-   for(let i=0;i<8;i++){const x=[...ALL7,'hdo'][i];$('#sg'+i).classList.add('lit');lightKey(SOL[x],500);note(SOL[x],0,.55);await nap(620);$('#sg'+i).classList.remove('lit')}await nap(500);
-   await show('Now you try.',300,'Now it is your turn. After the home note, listen to the next note, sing it, and tap its sign.');await L['4.1'].q();
+ '4.1':{name:'F and B',strand:'Ear',async intro(){
+   q('Listen for F and B.',signs([...ALL7,'hC'])+kb(48,84));centerKb(65);
+   await show('Listen for F and B.',0,'You can hear five notes. Today we listen for the last two white keys: F and B. They are called leaning notes, because they want to move to the note next to them.');
+   $('#sg3').classList.add('lit');note(65,0,1);await show('This is F.',300,'This is F. It is just above E.');
+   note(65,0,.8);await nap(900);note(64,0,1);await show('F leans down to E.',800,'F leans down to E. Listen to F, and then to E.');$('#sg3').classList.remove('lit');
+   $('#sg6').classList.add('lit');note(71,0,1);await show('This is B.',300,'This is B. It is just above A.');
+   $('#sg6').classList.remove('lit');$('#sg7').classList.add('lit');note(72,0,1);await show('The next C.',500,'After B, we reach the next C. It is the home note again, higher up.');$('#sg7').classList.remove('lit');
+   $('#sg6').classList.add('lit');note(71,0,.8);await nap(900);$('#sg6').classList.remove('lit');$('#sg7').classList.add('lit');note(72,0,1);await show('B leans up to the next C.',800,'B leans up to the next C. Listen to B, and then to C.');$('#sg7').classList.remove('lit');
+   hint(m=>m===65||m===71);await show('Here are F and B.',600,'Here are F and B on the piano. I have lit them for you.');hint(()=>false);
+   await show('A scale.',0,'When we play the notes in order, step by step, from C up to the next C, we call it a scale. Here are all seven: C, D, E, F, G, A, B, and then C again.');
+   for(let i=0;i<8;i++){const x=[...ALL7,'hC'][i];$('#sg'+i).classList.add('lit');lightKey(SOL[x],500);note(SOL[x],0,.55);await nap(620);$('#sg'+i).classList.remove('lit')}await nap(500);
+   await show('Now you try.',300,'Now it is your turn. After the home note, listen to the next note, sing it, and tap its name.');await L['4.1'].q();
    },
    async q(){
    const s=pick(ALL7);const both=async()=>{await homeIn(0);note(SOL[s],0,1.2);await nap(1300)};
-   q('Listen.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>','<div class="answers" id="ab" style="align-items:flex-end;visibility:hidden;gap:8px">'+ALL7.map(x=>'<button class="ans" data-v="'+x+'" style="min-width:min(12vw,104px);min-height:110px;padding:8px;margin-bottom:'+Math.round(LIFT[x]*.45)+'px">'+SIGN[x]+'<span>'+x+'</span></button>').join('')+'</div>'+againBtn);
+   q('Listen.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>','<div class="answers" id="ab" style="align-items:flex-end;visibility:hidden;gap:8px">'+ALL7.map(x=>'<button class="ans" data-v="'+x+'" style="min-width:min(12vw,104px);min-height:110px;padding:8px;margin-bottom:'+Math.round(LIFT[x]*.45)+'px"><span class="ltr">'+x+'</span></button>').join('')+'</div>'+againBtn);
    acts.again=both;await say(vary(['Listen to the home note, and then one more note. Which one is it?','Here is the home note, and then another note. Which of the seven is it?']));await both();
-   await singPause('Which note was it?','Now sing that note back. Guess its name, and then sing to do to check. Does it lean, or does it rest?');$('#ab').style.visibility='visible';
+   await singPause('Which note was it?','Now sing that note back. Guess its name, and then sing to C to check. Does it lean, or does it rest?');$('#ab').style.visibility='visible';
    const v=await tap(),ok=v===s;if(!ok)miss('4.1','heard '+s+', chose '+v);
    const yes='That is right. That note was '+s+'.'+(LEAN[s]?' '+LEAN[s]:'');
    if(ok){markAns(s,'right');await fbSay(yes,400)}
-   else{const v2=await secondTry(both,'That is not quite right. This note is '+cmpS(s,v)+' than '+v+'. Listen once more. Does it lean, or does it rest? Make a new guess, and sing to do to check it.'),ok2=v2===s;markAns(s,ok2?'right':'show');
+   else{const v2=await secondTry(both,'That is not quite right. This note is '+cmpS(s,v)+' than '+v+'. Listen once more. Does it lean, or does it rest? Make a new guess, and sing to C to check it.'),ok2=v2===s;markAns(s,ok2?'right':'show');
      if(ok2)await fbSay(yes,400);
      else{await fbSay('That note was '+s+'. Listen again to the home note, and then to '+s+'.');await both();
-       if(LEAN[s]){await fbSay(LEAN[s]+' Listen to '+s+' as it leans.');note(SOL[s],0,.7);note(s==='ti'?72:64,.8,1);await nap(1900)}
-       else if(s==='do')await fbSay('Do is the home note. It does not lean. It rests.');
-       else{const dn=['la','so','fa','mi','re','do'].slice(['la','so','fa','mi','re','do'].indexOf(s));await fbSay('Now sing down to do with the piano. Sing '+dn.join(', then ')+'.');for(const x of dn){note(SOL[x],0,.6);await nap(700)}}}}
+       if(LEAN[s]){await fbSay(LEAN[s]+' Listen to '+s+' as it leans.');note(SOL[s],0,.7);note(s==='B'?72:64,.8,1);await nap(1900)}
+       else if(s==='C')await fbSay('C is the home note. It does not lean. It rests.');
+       else{const dn=['A','G','F','E','D','C'].slice(['A','G','F','E','D','C'].indexOf(s));await fbSay('Now sing down to C with the piano. Sing '+dn.join(', then ')+'.');for(const x of dn){note(SOL[x],0,.6);await nap(700)}}}}
    return ok},
    async together(){
      const O=x=>ALL7.filter(y=>y!==x).map(y=>({pc:SOL[y]%12,word:y}));
-     q('Find fa and ti.',signs(['mi','fa','ti','hdo'])+kb(48,84));centerKb(66);
-     for(const [i,x,pc,key] of [[1,'fa',5,'F'],[2,'ti',11,'B']]){$('#sg'+i).classList.add('lit');hint(m=>m%12===pc);setPr('Find '+x+'.');
-       await say((i===1?'Now we play together. ':'')+'Find '+x+'. '+x[0].toUpperCase()+x.slice(1)+' is on '+key+', and I have lit it for you. Play it, sing '+x+', and show the '+x+' sign with your other hand.');await findKey(pc,x,null,O(x));$('#sg'+i).classList.remove('lit')}
+     q('Find F and B.',signs(['E','F','B','hC'])+kb(48,84));centerKb(66);
+     for(const [i,x,pc] of [[1,'F',5],[2,'B',11]]){$('#sg'+i).classList.add('lit');hint(m=>m%12===pc);setPr('Find '+x+'.');
+       await say((i===1?'Now we play together. ':'')+'Find '+x+'. I have lit it for you. Play it, and sing its name.');await findKey(pc,x,null,O(x));$('#sg'+i).classList.remove('lit')}
      hint(()=>false);
-     await say('Now play the notes as they lean. Fa leans down to mi.');await echoTogether(['fa','mi'],ALL7,true);
-     await say('Ti leans up to high do.');await echoTogether(['ti','hdo'],ALL7,false);
-     q('Listen with me.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>','<div class="answers" style="align-items:flex-end;gap:8px">'+ALL7.map(x=>'<button class="ans" data-v="'+x+'" style="min-width:min(12vw,104px);min-height:110px;padding:8px;margin-bottom:'+Math.round(LIFT[x]*.45)+'px">'+SIGN[x]+'<span>'+x+'</span></button>').join('')+'</div>');
+     await say('Now play the notes as they lean. F leans down to E.');await echoTogether(['F','E'],ALL7,true);
+     await say('B leans up to the next C.');await echoTogether(['B','hC'],ALL7,false);
+     q('Listen with me.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>','<div class="answers" style="align-items:flex-end;gap:8px">'+ALL7.map(x=>'<button class="ans" data-v="'+x+'" style="min-width:min(12vw,104px);min-height:110px;padding:8px;margin-bottom:'+Math.round(LIFT[x]*.45)+'px"><span class="ltr">'+x+'</span></button>').join('')+'</div>');
      await say('Now we listen to one together. Here is the home note, and then one more note.');await homeIn(0);note(71,0,1.2);await nap(1300);
      await say('Sing that note back. It sounds as if it wants to move. Listen to where it goes.');note(71,0,.8);note(72,.85,1.1);await nap(2100);
-     markAns('ti','show');await fbSay('It leaned up to high do. Ti is the note that leans up to high do, so that note was ti. Tap the ti sign.');
-     while(true){const v=await tap();if(v==='ti'){markAns('ti','right');await fbSay('That is right. That note was ti.',300);break}await fbSay('That is the '+v+' sign. The ti sign is the one I have marked. Tap it.')}
+     markAns('B','show');await fbSay('It leaned up to the next C. B is the note that leans up to C, so that note was B. Tap B.');
+     while(true){const v=await tap();if(v==='B'){markAns('B','right');await fbSay('That is right. That note was B.',300);break}await fbSay('That is '+v+'. B is the one I have marked. Tap it.')}
      await say('Now you try two on your own.');await L['4.1'].q();await L['4.1'].q();
    }},
 
  '4.2':{name:'Play what you hear',strand:'Ear',async intro(){
    q('Hear it, then play it.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>'+kb(48,84));centerKb(64);hint(m=>m===60);
-   await show('Hear it, then play it.',0,'I will play the home note, and then a tune of four notes. It always starts on do, and do is on C. Listen, sing it with the names, then play it.');
-   await homeIn(0);for(const s of ['do','re','mi','fa']){note(SOL[s],0,.6);await nap(700)}
-   setPic(signs(['do','re','mi','fa']));await show('Do, re, mi, fa.',300,'That tune was do, re, mi, fa. Here it is again on the keys.');
-   for(const [i,s] of [[0,'do'],[1,'re'],[2,'mi'],[3,'fa']]){$('#sg'+i).classList.add('lit');lightKey(SOL[s],600);note(SOL[s],0,.6);await nap(720);$('#sg'+i).classList.remove('lit')}
+   await show('Hear it, then play it.',0,'I will play the home note, and then a tune of four notes. It always starts on C. Listen, sing it with the names, then play it.');
+   await homeIn(0);for(const s of ['C','D','E','F']){note(SOL[s],0,.6);await nap(700)}
+   setPic(signs(['C','D','E','F']));await show('C, D, E, F.',300,'That tune was C, D, E, F. Here it is again on the keys.');
+   for(const [i,s] of [[0,'C'],[1,'D'],[2,'E'],[3,'F']]){$('#sg'+i).classList.add('lit');lightKey(SOL[s],600);note(SOL[s],0,.6);await nap(720);$('#sg'+i).classList.remove('lit')}
    await show('Now you try.',300,'Now it is your turn.');await L['4.2'].q();
    },
    async q(){
@@ -1330,15 +1314,15 @@ Object.assign(L,{
    const pat=steps.map(i=>ALL7[i]),pcs=pat.map(s=>SOL[s]%12);
    const tune=async()=>{for(const s of pat){note(SOL[s],0,.6);await nap(700)}};
    q('Listen.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>'+kb(48,84));centerKb(64);hint(m=>m===60);
-   await say(vary(['Here is the home note, and then a tune that starts on do. Listen carefully to it.','Listen to the home note, and then the tune.']));await homeIn(0);await tune();
-   await singPause('Play it. Do is on C.','Now sing the tune back with the names. Then play it, starting on do.');
+   await say(vary(['Here is the home note, and then a tune that starts on C. Listen carefully to it.','Listen to the home note, and then the tune.']));await homeIn(0);await tune();
+   await singPause('Play it. Start on C.','Now sing the tune back with the names. Then play it, starting on C.');
    main.querySelector('.fb').insertAdjacentHTML('afterend',againBtn);acts.again=async()=>{await homeIn(0);await tune()};
    return echoQ('4.2',pat,ALL7,{after:async()=>setPic(signs(pat)),reveal:()=>setPic(signs(pat)),clue:earClue(pat,60,tune),keep:m=>m===60});
    },
    async together(){
-     await echoTogether(['do','re','mi','fa'],ALL7,true);
-     await echoTogether(['do','mi','re','do'],ALL7,false);
-     await say('This time I will hide the names and the signs. Use your ears to find the notes. The tune starts on do.');await L['4.2'].q();
+     await echoTogether(['C','D','E','F'],ALL7,true);
+     await echoTogether(['C','E','D','C'],ALL7,false);
+     await say('This time I will hide the names. Use your ears to find the notes. The tune starts on C.');await L['4.2'].q();
    }},
 
  '4.3':{name:'Flats, the second name',strand:'Keys',async intro(){
@@ -1615,36 +1599,36 @@ Object.assign(L,{
      await say('Now you try two on your own.');await L['6.2'].q();await L['6.2'].q();
    }},
 
- '6.3':{name:'La is the darker home',strand:'Ear',async intro(){
-   q('A darker home.',signs(['la','do','mi'])+kb(48,84));centerKb(64);
-   await show('A darker home.',0,'Some songs have a darker home. Their home is la, not do. This la is low la, just below do. Sing with the piano: la, do, mi.');
+ '6.3':{name:'A bright home and a darker home',strand:'Ear',async intro(){
+   q('A darker home.',signs(['A','C','E'],60,[0,30,64])+kb(48,84));centerKb(64);
+   await show('A darker home.',0,'Some songs have a darker home. Their home is A, not C. It is the A just below middle C. Sing with the piano: A, C, E.');
    for(const [i,m] of [[0,57],[1,60],[2,64]]){$('#sg'+i).classList.add('lit');note(m,0,.7);await nap(800);$('#sg'+i).classList.remove('lit')}
-   await show('Home on do: bright.',0,'Here is music whose home is do. It sounds bright.');chord([48,60,64,67],0,1.3);await nap(1500);chord([53,60,65,69],0,1.2);await nap(1400);chord([55,59,62,67],0,1.2);await nap(1400);chord([48,60,64,67],0,1.5);await nap(1800);
-   await show('Home on la: darker.',0,'And here is music whose home is la. It sounds darker.');chord([45,57,60,64],0,1.3);await nap(1500);chord([50,57,62,65],0,1.2);await nap(1400);chord([52,56,59,64],0,1.2);await nap(1400);chord([45,57,60,64],0,1.5);await nap(1800);
-   await show('Now you try.',300,'Now it is your turn. Is home do, or la?');await L['6.3'].q();
+   await show('Home is C: bright.',0,'Here is music whose home is C. It sounds bright.');chord([48,60,64,67],0,1.3);await nap(1500);chord([53,60,65,69],0,1.2);await nap(1400);chord([55,59,62,67],0,1.2);await nap(1400);chord([48,60,64,67],0,1.5);await nap(1800);
+   await show('Home is A: darker.',0,'And here is music whose home is A. It sounds darker.');chord([45,57,60,64],0,1.3);await nap(1500);chord([50,57,62,65],0,1.2);await nap(1400);chord([52,56,59,64],0,1.2);await nap(1400);chord([45,57,60,64],0,1.5);await nap(1800);
+   await show('Now you try.',300,'Now it is your turn. Is home C, or A?');await L['6.3'].q();
    },
    async q(){
    const la=Math.random()<.5;
    const play=async()=>{const seq=la?[[45,57,60,64],[50,57,62,65],[52,56,59,64],[45,57,60,64]]:[[48,60,64,67],[53,60,65,69],[55,59,62,67],[48,60,64,67]];for(const c of seq){chord(c,0,1.2);await nap(1350)}await nap(400)};
-   q('Is home do or la?','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>',ansBtns([{v:'do',t:'Do (bright)',icon:SIGN.do},{v:'la',t:'La (darker)',icon:SIGN.la}])+againBtn);
-   acts.again=play;await say(vary(['Listen to these chords. Is home do, or la?','Listen carefully. Does this music rest on do, or on la?']));await play();
-   const v=await tap(),ok=(v==='la')===la,A=la?'la':'do';if(!ok)miss('6.3',la?'la home heard as do':'do home heard as la');
-   const last=la?[45,57,60,64]:[48,60,64,67],yes='That is right. Home was '+(la?'la, and it sounds darker.':'do, and it sounds bright.');
+   q('Is home C or A?','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>',ansBtns([{v:'C',t:'C (bright)'},{v:'A',t:'A (darker)'}])+againBtn);
+   acts.again=play;await say(vary(['Listen to these chords. Is home C, or A?','Listen carefully. Does this music rest on C, or on A?']));await play();
+   const v=await tap(),ok=(v==='A')===la,A=la?'A':'C';if(!ok)miss('6.3',la?'A home heard as C':'C home heard as A');
+   const last=la?[45,57,60,64]:[48,60,64,67],yes='That is right. Home was '+(la?'A, and it sounds darker.':'C, and it sounds bright.');
    if(ok){markAns(A,'right');await fbSay(yes,300)}
    else{const v2=await secondTry(play,'That is not quite right. Listen once more. The last chord is home. Does it sound bright, or darker?'),ok2=v2===A;markAns(A,ok2?'right':'show');
      if(ok2)await fbSay(yes,300);
-     else{await fbSay('Home was '+(la?'la, and it sounds darker.':'do, and it sounds bright.')+' Listen to the last chord by itself.');chord(last,0,1.6);await nap(1900);await fbSay('Now listen to all four chords again.');await play()}}
+     else{await fbSay('Home was '+(la?'A, and it sounds darker.':'C, and it sounds bright.')+' Listen to the last chord by itself.');chord(last,0,1.6);await nap(1900);await fbSay('Now listen to all four chords again.');await play()}}
    return ok},
    async together(){
-     q('Find low la.',signs(['la','do','mi'])+kb(48,84));centerKb(60);
-     for(const [i,m,w,t] of [[0,57,'low la','Now we play together. Low la is on A, the A just below middle C. I have lit it for you. Play it, and sing la.'],[1,60,'do','Now play do. Do is on C, and I have lit it for you. Sing do.'],[2,64,'mi','Now play mi. Mi is on E, and I have lit it for you. Sing mi.']]){
+     q('Find the darker home.',signs(['A','C','E'],60,[0,30,64])+kb(48,84));centerKb(60);
+     for(const [i,m,w,t] of [[0,57,'A','Now we play together. The darker home is the A just below middle C. I have lit it for you. Play it, and sing its name.'],[1,60,'C','Now play middle C. I have lit it for you. Play it, and sing its name.'],[2,64,'E','Now play E. I have lit it for you. Play it, and sing its name.']]){
        $('#sg'+i).classList.add('lit');hint(x=>x===m);setPr('Find '+w+'.');await say(t);await findExact(m,w);$('#sg'+i).classList.remove('lit')}
-     hint(x=>[57,60,64].includes(x));setPr('Now play all three together.');await say('Now press la, do and mi together. When home is la, these three notes make the home chord.');await chordTry([57,60,64],'A minor',{lit:true});await fbSay('That is right. That chord is A minor, and it sounds darker.',400);
-     hint(x=>[60,64,67].includes(x));setPr('Now play do, mi and so.');await say('Now press do, mi and so together. When home is do, these three notes make the home chord.');await chordTry([60,64,67],'C major',{lit:true});await fbSay('That is right. That chord is C major, and it sounds bright.',400);hint(()=>false);
-     q('Is home do or la?','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>',ansBtns([{v:'do',t:'Do (bright)',icon:SIGN.do},{v:'la',t:'La (darker)',icon:SIGN.la}]));
+     hint(x=>[57,60,64].includes(x));setPr('Now play all three together.');await say('Now press A, C and E together. When home is A, these three notes make the home chord.');await chordTry([57,60,64],'A minor',{lit:true});await fbSay('That is right. That chord is A minor, and it sounds darker.',400);
+     hint(x=>[60,64,67].includes(x));setPr('Now play C, E and G.');await say('Now press C, E and G together. When home is C, these three notes make the home chord.');await chordTry([60,64,67],'C major',{lit:true});await fbSay('That is right. That chord is C major, and it sounds bright.',400);hint(()=>false);
+     q('Is home C or A?','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>',ansBtns([{v:'C',t:'C (bright)'},{v:'A',t:'A (darker)'}]));
      await say('Now we listen to one together. Listen for the last chord, because the last chord is home.');for(const c of [[45,57,60,64],[50,57,62,65],[52,56,59,64],[45,57,60,64]]){chord(c,0,1.2);await nap(1350)}await nap(400);
-     markAns('la','show');await fbSay('The last chord sounded darker, so home is la. Tap la.');
-     while(true){const v=await tap();if(v==='la'){markAns('la','right');await fbSay('That is right. Home was la.',300);break}await fbSay('That is the do button. The la button is the one I have marked. Tap it.')}
+     markAns('A','show');await fbSay('The last chord sounded darker, so home is A. Tap A.');
+     while(true){const v=await tap();if(v==='A'){markAns('A','right');await fbSay('That is right. Home was A.',300);break}await fbSay('That is C. A is the one I have marked. Tap it.')}
      await say('Now you try two on your own.');await L['6.3'].q();await L['6.3'].q();
    }},
 
@@ -1708,9 +1692,9 @@ function gstaff(treb,bass,o){
 }
 const C61=['The C chord is C, E and G.','For the F chord, keep C, and move the top two fingers up to F and A.','For the G chord, move every finger down, to B, D and G.','The C chord is C, E and G.'];
 const C65=['The A minor chord is A, C and E.','For D minor, keep A, and move the top two fingers up to D and F.','For E major, move every finger down, to G sharp, B and E.','The A minor chord is A, C and E.'];
-STAGES[4]={name:'The full scale and the whole staff',ear:['4.1','4.2'],kr:['4.3','4.5','4.4'],phases:[['4.1','4.3','4.5'],['4.2','4.4']],listen:'sing the whole scale, do to high do, with hand signs, and show you how ti leans up to do and fa leans down to mi'};
+STAGES[4]={name:'The full scale and the whole staff',ear:['4.1','4.2'],kr:['4.3','4.5','4.4'],phases:[['4.1','4.3','4.5'],['4.2','4.4']],listen:'sing the whole scale, C to the next C, by name, and show you how B leans up to C and F leans down to E'};
 STAGES[5]={name:'Chords',ear:['5.2','5.3'],kr:['5.1','5.4'],phases:[['5.1','5.2'],['5.4','5.3']],listen:'play and name the C, F and G chords, and tell you whether a chord sounds major or minor'};
-STAGES[6]={name:'Chord patterns and two hands',ear:['6.2','6.3'],kr:['6.1','6.4'],phases:[['6.1','6.2'],['6.4'],['6.3']],listen:'play C, F, G, C with the left hand while you sing a song on top, and sing la, do, mi'};
+STAGES[6]={name:'Chord patterns and two hands',ear:['6.2','6.3'],kr:['6.1','6.4'],phases:[['6.1','6.2'],['6.4'],['6.3']],listen:'play C, F, G, C with the left hand while you sing a song on top, and sing A, C, E'};
 Object.assign(L,{
  '5.5':{name:'Make it minor',strand:'Keys',async intro(){
    q('Make it minor.',kb(48,84));centerKb(64);
@@ -1740,9 +1724,9 @@ Object.assign(L,{
  '6.5':{name:'Four darker chords',strand:'Keys',async intro(){
    const P=[[45,48,52],[45,50,53],[44,47,52],[45,48,52]],N=['A minor','D minor','E major','A minor'];
    q('Four darker chords.',kb(36,72));centerKb(48);
-   await show('Four darker chords.',0,'You heard these chords in the darker home game. They are for music whose home is la: A minor, D minor, E major, and back to A minor. Just like C, F, G, C, your left-hand fingers barely move.');
+   await show('Four darker chords.',0,'You heard these chords in the darker home game. They are for music whose home is A: A minor, D minor, E major, and back to A minor. Just like C, F, G, C, your left-hand fingers barely move.');
    hint(x=>P[0].includes(x));await show('Pinky, middle, thumb.',600,withNum('For A minor, put your little finger on the A just below bass C, your middle finger on bass C, and your thumb on E.'));
-   for(let i=0;i<4;i++){hint(x=>P[i].includes(x));chord(P[i],0,1.5);await show(N[i]+'.',900,i===0?'The A minor chord is A, C and E.':i===1?'For D minor, keep A, and move the top two fingers up to D and F.':i===2?'For E major, move every finger down, to G sharp, B and E. This one is a major chord, and it sounds brighter. We use it because G sharp leans up to A, just like ti leans up to do. It pulls the music home.':'And now we go home to A minor.');if(i===2){hint(x=>x===44||x===45);note(44,0,.8);note(45,.9,1);await nap(2000)}}
+   for(let i=0;i<4;i++){hint(x=>P[i].includes(x));chord(P[i],0,1.5);await show(N[i]+'.',900,i===0?'The A minor chord is A, C and E.':i===1?'For D minor, keep A, and move the top two fingers up to D and F.':i===2?'For E major, move every finger down, to G sharp, B and E. This one is a major chord, and it sounds brighter. We use it because G sharp leans up to A, just like B leans up to C. It pulls the music home.':'And now we go home to A minor.');if(i===2){hint(x=>x===44||x===45);note(44,0,.8);note(45,.9,1);await nap(2000)}}
    hint(()=>false);await show('Now you try.',300,'Now it is your turn. The keys will light up to help you.');await L['6.5'].q(true);
    },
    async q(help){
@@ -2160,7 +2144,7 @@ Object.assign(L,{
  '4.8':{name:'Scale blocks',strand:'Keys',after:'4.6',async intro(){
    const n=lst('4.8').lvl||1,S=SCALES[n-1],M=S.ms;q(n===1?'A scale is two blocks.':'A new scale: '+S.name+'.',kb(36,84));centerKb(M[4]);
    if(n===1){
-     await say('You know the scale from do to high do. When do is on C, we call it the C major scale. Now you will learn a trick to remember it, and it works for every major scale. A major scale is made of two blocks.');
+     await say('You know the scale from C to the next C. It is called the C major scale. Now you will learn a trick to remember it, and it works for every major scale. A major scale is made of two blocks.');
      hint(x=>x===64||x===65);await show('Every key counts.',500,'You know steps and skips. They count white keys only, for reading notes. For scales, we count every key, black or white. The very next key, black or white, is a half step.');
      hint(x=>x===60||x===62);await say('Two half steps make a whole step.');hint(()=>false);
      pellets(M,0,3);for(let i=0;i<3;i++){lightKey(M[i],500);note(M[i],0,.5);await nap(620)}await show('A block of three.',500,'Here is the first block. It has three yellow dots: C, D and E.');
@@ -2520,12 +2504,12 @@ async function leftJob(){
   await fbSay('Well done. Your left hand is getting stronger.',300)}
 
 /* ---------- one reason for each lesson, said on its card ---------- */
-const WHY={'1.1':'This lesson helps your ears tell notes apart.','1.2':'So and mi are in many songs, so they are the first notes to know.','1.3':'The black keys are your map, so you can always find C.','1.4':'Lines and spaces are how music is written down.','1.5':'Finger numbers help your hands know which finger to use.',
-'2.1':'La joins so and mi, so now you can sing more songs.','2.2':'This lesson helps you hear how far a note is from the home note.','2.3':'When you know the letter names, we can talk about any key.','2.4':'Middle C is where reading music begins.','2.5':'When you know the pattern, you can find any key on the piano.','2.6':'This lesson helps you find any key quickly, low or high.','2.8':'When you know one octave, you know the whole piano.','4.8':'With two blocks, you can remember every major scale.','5.7':'When you know the chords in a key, you can find the chords in a song.','6.9':'When you turn a chord over, your hand moves less from chord to chord.','2.9':'When you know all twelve keys, you can name any key on the piano.','5.6':'When you can name a chord by looking, you can play it anywhere.','2.7':'When each finger has its own key, you can play without looking for every note.',
-'3.1':'Re fills the space between do and mi, so you can sing tunes step by step.','3.2':'If you can sing a tune, you can play it.','3.3':'This lesson shows that a song can be played higher or lower, and do moves with it.','3.4':'Landmarks help you read a note quickly.','3.5':'Rhythm tells you when to play.','3.6':'Now you can read the notes that you sing.','3.7':'Loud and soft make music sound alive.',
-'4.1':'With fa and ti, you know every note of the scale.','4.2':'This lesson helps you play a tune that you have only heard.','4.3':'Every black key has two names, and musicians use both.','4.4':'More landmarks help you read high notes and low notes.','4.5':'Now you can play music that you have never heard before.','4.6':'This lesson helps you name every key on the piano.','4.7':'This lesson lets your hand play a whole scale smoothly.',
+const WHY={'1.1':'This lesson helps your ears tell notes apart.','1.2':'G and E start many songs, so they are the first notes to sing.','1.3':'The black keys are your map, so you can always find C.','1.4':'Lines and spaces are how music is written down.','1.5':'Finger numbers help your hands know which finger to use.',
+'2.1':'When you know E, G and A, you can sing more songs.','2.2':'This lesson helps you hear how far a note is from the home note.','2.3':'When you know the letter names, we can talk about any key.','2.4':'Middle C is where reading music begins.','2.5':'When you know the pattern, you can find any key on the piano.','2.6':'This lesson helps you find any key quickly, low or high.','2.8':'When you know one octave, you know the whole piano.','4.8':'With two blocks, you can remember every major scale.','5.7':'When you know the chords in a key, you can find the chords in a song.','6.9':'When you turn a chord over, your hand moves less from chord to chord.','2.9':'When you know all twelve keys, you can name any key on the piano.','5.6':'When you can name a chord by looking, you can play it anywhere.','2.7':'When each finger has its own key, you can play without looking for every note.',
+'3.1':'With D, you can sing tunes that move step by step.','3.2':'If you can sing a tune, you can play it.','3.3':'This lesson shows that a song can be played higher or lower, and still be the same song.','3.4':'Landmarks help you read a note quickly.','3.5':'Rhythm tells you when to play.','3.6':'When you know one note, you can read the notes around it.','3.7':'Loud and soft make music sound alive.',
+'4.1':'With F and B, you know every note of the scale.','4.2':'This lesson helps you play a tune that you have only heard.','4.3':'Every black key has two names, and musicians use both.','4.4':'More landmarks help you read high notes and low notes.','4.5':'Now you can play music that you have never heard before.','4.6':'This lesson helps you name every key on the piano.','4.7':'This lesson lets your hand play a whole scale smoothly.',
 '5.1':'Chords are notes played together. They can sit under a tune and make it sound full.','5.2':'This lesson helps you hear the mood of a chord.','5.3':'This lesson helps you hear when music wants to rest.','5.4':'Now you can read three notes at once.','5.5':'One small move can change the mood of a chord.',
-'6.1':'Many songs use these chords.','6.2':'This lesson helps you hear the chords inside a song.','6.3':'Some songs rest on la, and they sound darker.','6.4':'Pianists use both hands, one after the other and together.','6.5':'Now you can play music with a darker home.','6.6':'Now both hands can start together.','6.7':'The pedal lets notes ring after you let go.','6.8':'When two chords keep going, you can play under a song.'};
+'6.1':'Many songs use these chords.','6.2':'This lesson helps you hear the chords inside a song.','6.3':'Some songs rest on A, and they sound darker.','6.4':'Pianists use both hands, one after the other and together.','6.5':'Now you can play music with a darker home.','6.6':'Now both hands can start together.','6.7':'The pedal lets notes ring after you let go.','6.8':'When two chords keep going, you can play under a song.'};
 /* ---------- the path: a picture of the lessons, in order ---------- */
 STAGES[1].kr=['1.3','1.5','1.4'];STAGES[1].phases=[['1.1','1.3','1.5'],['1.2','1.4']];
 STAGES[2].phases=[['2.1','2.3'],['2.2','2.4'],['2.5','2.6','2.7'],['2.8','2.9']];STAGES[2].kr.push('2.7');
@@ -2589,7 +2573,7 @@ async function round(id,n=L[id].n||10){
 
 /* ---------- Song time: short excerpts of songs the children know (played from written notes) ---------- */
 const SONGS=[
- {id:'hb',title:'Happy Birthday',short:'Happy Birthday',bpm:100,mel:[[67,.75],[67,.25],[69,1],[67,1],[72,1],[71,2],[67,.75],[67,.25],[69,1],[67,1],[74,1],[72,2]],sol:['so','so','la','so','hdo','ti','so','so','la','so','hre','hdo'],solStage:2,sure:true},
+ {id:'hb',title:'Happy Birthday',short:'Happy Birthday',bpm:100,mel:[[67,.75],[67,.25],[69,1],[67,1],[72,1],[71,2],[67,.75],[67,.25],[69,1],[67,1],[74,1],[72,2]],sol:['G','G','A','G','hC','B','G','G','A','G','D','hC'],solStage:2,sure:true},
  {id:'clocks',title:'Clocks',short:'Clocks',bpm:130,mel:[[75,.5],[70,.5],[67,.5],[75,.5],[70,.5],[67,.5],[75,.5],[70,.5],[73,.5],[70,.5],[65,.5],[73,.5],[70,.5],[65,.5],[73,.5],[70,.5]],play:3},
  {id:'aoal',v:3,src:'MuseScore community score by brandwoodmusic (musescore.com/user/29468156/scores/5834587), bar 10',title:'Adventure of a Lifetime',short:'Adventure',bpm:112,mel:[[79,.25],[76,.25],[81,.25],[76,.25],[74,.25],[76,.25],[74,.25],[72,.25],[69,.25],[67,.25],[69,.5],[71,.25],[67,.25],[0,.5]],play:8},
  {id:'king',v:3,src:'MuseScore community score by Megan Schnizlein (musescore.com/user/10592681/scores/5505402), bars 1-5; matches noobnotes.net',title:'I Just Can’t Wait to Be King',short:'Be King',bpm:180,mel:[[60,1],[60,1],[60,1],[62,1],[65,1],[69,1],[67,1],[65,1],[0,1],[62,1],[65,1],[65,1],[67,1],[65,2]],play:8},
@@ -2614,7 +2598,7 @@ async function songTime(){
   if(opts.length>1){const v=await tap(),right=v===sg.id;main.querySelector('[data-v="'+sg.id+'"]')?.classList.add(right?'right':'show');await fbSay(right?'That is right. That song was '+sg.title+'.':'That song was '+sg.title+'. Listen to it again.',300);if(!right)await playSong(sg)}
   else await fbSay('That song was '+sg.title+'.',300);
   const stg=K().stage||1;
-  if(sg.sol&&stg>=(sg.solStage||9)){const nS=stg>=4?6:4;q('Sing it with the names.',signs(sg.sol.slice(0,nS)));await say('In this song, do is on C. '+(nS===4?'You know the first four notes of this tune.':'You know the notes at the start of this tune.')+' Sing them with the names and the hand signs.');
+  if(sg.sol&&stg>=(sg.solStage||9)){const nS=stg>=4?6:4;q('Sing it with the key names.',signs(sg.sol.slice(0,nS)));await say('In this song, the home note is C. '+(nS===4?'You know the first four notes of this tune.':'You know the notes at the start of this tune.')+' Sing them with the key names.');
     await playSong({...sg,mel:sg.mel.slice(0,nS)},i=>{main.querySelectorAll('.sg').forEach(x=>x.classList.remove('lit'));$('#sg'+i)?.classList.add('lit')});main.querySelectorAll('.sg').forEach(x=>x.classList.remove('lit'))}
   if(sg.mel&&sg.play!==0){const part=sg.mel.map(x=>x[0]).filter(Boolean).slice(0,sg.play||6),n=part.length,lo=Math.min(...part)-5,hi=Math.max(...part)+5;
     q('Play it with the lit keys.',kb(Math.max(36,lo-lo%12),Math.min(96,hi+(11-hi%12))));centerKb(part[0]);
@@ -2679,20 +2663,20 @@ async function mirror(){
 async function lesson(){
   const t0=Date.now(),{ear,kr}=todays();
   if(await showPath()==='back')return showChild();
-  await partCard(1,'Home and hello','Listen to the home note. Then sing and show the hand signs.');
+  await partCard(1,'Home and hello','Listen to the home note. Then sing the key names.');
   if(seenIntro('1.5')){const n=Object.values(K().days).filter(x=>x.l).length%SIT.length;q('Get ready to play.',figure([()=>sitPic('back'),()=>curvePic(true,true),()=>sitPic('arms'),()=>curvePic(true,false)][n]()));await say(SIT[n])}
-  q('The home note.','<div class="cnote pl">'+EAR+'</div>');await say('Listen. This is the home note. It is where the music likes to rest, like coming home. Its name is do.');await home();
-  const pat=['do','mi','so','mi','do'];
+  q('The home note.','<div class="cnote pl">'+EAR+'</div>');await say('Listen. This is the home note. It is where the music likes to rest, like coming home. It is C.');await home();
+  const pat=['C','E','G','E','C'];
   const seen12=K().lessons['1.2']&&(K().lessons['1.2'].intros||0)>0;
-  if((K().hellos||0)<3||!seen12){K().hellos=(K().hellos||0)+1;q('This is do.',signs(['do','mi','so']));
-    $('#sg0').classList.add('lit');note(60,0,1);await say('This is do. Make a fist, like you are holding a small ball, in front of your tummy.');await nap(800);$('#sg0').classList.remove('lit');
-    $('#sg1').classList.add('lit');setPr('This is mi.');note(64,0,1);await say('This is mi. Hold your hand flat, palm down, in front of your chest.');await nap(800);$('#sg1').classList.remove('lit');
-    $('#sg2').classList.add('lit');setPr('This is so.');note(67,0,1);await say('This is so. Hold your hand flat and side-on, at your chin.');await nap(800)}
+  if((K().hellos||0)<3||!seen12){K().hellos=(K().hellos||0)+1;q('This is C.',signs(['C','E','G']));
+    $('#sg0').classList.add('lit');note(60,0,1);await say('This is C. Listen, and sing its name.');await nap(800);$('#sg0').classList.remove('lit');
+    $('#sg1').classList.add('lit');setPr('This is E.');note(64,0,1);await say('This is E. It is a little higher.');await nap(800);$('#sg1').classList.remove('lit');
+    $('#sg2').classList.add('lit');setPr('This is G.');note(67,0,1);await say('This is G. It is higher again.');await nap(800)}
   const sing=async()=>{for(let i=0;i<pat.length;i++){$('#sg'+i)?.classList.add('lit');note(SOL[pat[i]],0,.75);await nap(820);$('#sg'+i)?.classList.remove('lit')}};
   const two=seenIntro('1.5')&&seen12;
-  if(two){q('Sing with the piano.',signs(pat));await say('Sing our song with the piano, and show the hand signs. It goes do, mi, so, mi, do.');await sing();await songOver(pat);await leftJob()}
-  else{q('Listen, then sing.',signs(pat));await say('Listen to this little song first. It goes do, mi, so, mi, do.');await sing();
-    setPr('Sing it with the piano.');await say('Now sing it with the piano, and show the hand signs.');await sing();
+  if(two){q('Sing with the piano.',signs(pat));await say('Sing our song with the piano, using the key names. It goes C, E, G, E, C.');await sing();await songOver(pat);await leftJob()}
+  else{q('Listen, then sing.',signs(pat));await say('Listen to this little song first. It goes C, E, G, E, C.');await sing();
+    setPr('Sing it with the piano.');await say('Now sing it with the piano, using the key names.');await sing();
     q('Now play it. Follow the lit keys.',signs(pat)+kb(48,84));centerKb(64);await say('Now play the same song on the piano. Follow the keys as they light up.');
     for(let k=0;k<pat.length;k++){const want=SOL[pat[k]];hint(m=>m===want);await wait(d=>{listener=m=>{if(m%12===want%12){listener=null;d()}}});$('#sg'+k)?.classList.add('done')}
     hint(()=>false);await fbSay('That is right. You played our song.',200)}
