@@ -184,7 +184,8 @@ const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 
 /* ---------- sound ---------- */
 let ac=null,master=null;
-function audio(){
+function audio(need){
+  if(!need&&!ac&&viaKeys())return null;
   if(!ac){
     ac=new (window.AudioContext||window.webkitAudioContext)();
     const comp=ac.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=3;comp.connect(ac.destination);
@@ -198,7 +199,7 @@ function audio(){
 }
 const hz=m=>440*Math.pow(2,(m-69)/12);
 function synth(m,delay,dur,vel){
-  audio();
+  audio(true);
   const t=ac.currentTime+delay+.02,f=hz(m),B=.00035;
   const out=ac.createGain(),lp=ac.createBiquadFilter();
   lp.type='lowpass';lp.Q.value=.4;
@@ -267,12 +268,20 @@ const RECV=[['heart','Heart','American'],['emma','Emma','British'],['michael','M
 const hash53=t=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return (4294967296*(2097151&b)+(a>>>0)).toString(16)};
 const sentences=t=>(t.match(/[^.!?]+[.!?]+["”’)]*|[^.!?]+$/g)||[]).map(x=>x.trim()).filter(Boolean);
 let recReady=null,recAudio=null,recStop=null;
-/* with the cable in, the voice goes to the piano's speakers, and that route closes after each sentence and swallows the start of the next one.
-   A silent sound that keeps playing holds it open while a child is here. */
-let hum=null;
-function keepOpen(){if(!real()||document.hidden)return hum&&hum.pause();if(!hum){const n=8000,b=new Uint8Array(44+n*2),d=new DataView(b.buffer),w=(o,s)=>[...s].forEach((c,i)=>b[o+i]=c.charCodeAt(0));w(0,'RIFF');d.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,16000,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*2,true);hum=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));hum.loop=true}
-  if(hum.paused)hum.play().catch(()=>{})}
-document.addEventListener('visibilitychange',()=>{if(hum)keepOpen()});
+/* With the cable in, Android sends the sound to the piano. On a real tablet that worked for an ordinary music file and not for short one-channel clips,
+   so the sentences are joined into one music file: two channels, 44,100 samples a second, with a little silence before and after. */
+const pcmBuf=new Map();let decoder=null;
+function recPcm(v,h){const k=v+'/'+h;if(!pcmBuf.has(k)){decoder=decoder||new OfflineAudioContext(2,1,44100);pcmBuf.set(k,fetch('voice/'+k+'.ogg').then(x=>x.ok?x.arrayBuffer():Promise.reject()).then(b=>decoder.decodeAudioData(b)).then(b=>b.getChannelData(0)));if(pcmBuf.size>80)pcmBuf.delete(pcmBuf.keys().next().value)}return pcmBuf.get(k)}
+function wavFile(parts){const R=44100,gap=Math.round(R*.16),lead=Math.round(R*.35),tail=Math.round(R*.3),n=lead+tail+parts.reduce((a,p)=>a+p.length+gap,0),b=new ArrayBuffer(44+n*4),d=new DataView(b),w=(o,t)=>[...t].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');d.setUint32(4,36+n*4,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,2,true);d.setUint32(24,R,true);d.setUint32(28,R*4,true);d.setUint16(32,4,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*4,true);
+  const a=new Int16Array(b,44);let o=lead;for(const p of parts){for(let i=0;i<p.length;i++){const x=Math.max(-1,Math.min(1,p[i]))*32767;a[(o+i)*2]=x;a[(o+i)*2+1]=x}o+=p.length+gap}return new Blob([b],{type:'audio/wav'})}
+/* what the last sentence did, for the test in Settings */
+let voiceLog={};
+async function cablePlay(v,hashes){const mine=recTurn;let parts;voiceLog={way:'cable',voice:v,sentences:hashes.length};
+  try{parts=await Promise.race([Promise.all(hashes.map(h=>recPcm(v,h))),sleep(6000).then(()=>Promise.reject(new Error('the recording did not load')))])}catch(e){voiceLog.error=String(e&&e.message||'the recording did not load');hashes.forEach(h=>pcmBuf.delete(v+'/'+h));return mine===recTurn?'failed':'stopped'}
+  if(mine!==recTurn)return 'stopped';const u=URL.createObjectURL(wavFile(parts)),a=recAudio=new Audio(u);a.playbackRate={slow:.85,normal:1,quick:1.15}[voicePref.pace]||1;voiceLog.el=a;
+  const out=await new Promise(res=>{let t=0;const end=x=>{clearTimeout(t);a.onended=a.onerror=null;if(recStop===end)recStop=null;res(x)};recStop=end;a.onended=()=>end('done');a.onerror=()=>{voiceLog.error='the tablet could not play the recording';end('failed')};a.onloadedmetadata=()=>{t=setTimeout(()=>end('failed'),(a.duration/a.playbackRate+5)*1000)};a.play().catch(e=>{if(mine!==recTurn)return;voiceLog.error=e.name+': '+e.message;end('failed')})});
+  setTimeout(()=>URL.revokeObjectURL(u),3000);return out}
 function loadRec(){if(recReady)return recReady;if(!window.fetch||!/^https?:$/.test(location.protocol)||tts)return Promise.resolve();
   return recReady=fetch('voice/list.txt',{cache:'no-cache'}).then(r=>r.ok?r.text():'').catch(()=>'').then(L=>Promise.all(RECV.filter(v=>L.split(/\s+/).includes(v[0])).map(async([id])=>{try{const r=await fetch('voice/'+id+'/index.txt',{cache:'no-cache'});if(!r.ok)return;const t=(await r.text()).trim().split('\n');if(t.length>50&&/^[0-9a-f]+$/.test(t[0]))recIdx[id]=new Set(t)}catch(e){}})))}
 /* choices made before the recordings existed do not count: those voices all sounded the same on some tablets */
@@ -287,7 +296,10 @@ async function recPlay(v,h){let u;const mine=recTurn;try{u=await Promise.race([r
   return new Promise(res=>{const t=setTimeout(()=>end('failed'),20000),end=x=>{clearTimeout(t);a.onended=a.onerror=null;if(recStop===end)recStop=null;res(x)};recStop=end;a.onended=()=>end('done');a.onerror=()=>end('failed');a.play().catch(()=>end('failed'))})}
 let recTurn=0;
 async function speakNow(text){await loadRec();const v=!tts&&recVoice();if(!v)return deviceSpeak(text);
-  keepOpen();const mine=++recTurn,S=sentences(text),H=S.map(hash53);H.forEach(h=>{if(recIdx[v].has(h))recGet(v,h).catch(()=>{})});
+  const mine=++recTurn,S=sentences(text),H=S.map(hash53);
+  if(real()&&H.length&&H.every(h=>recIdx[v].has(h))){const x=await cablePlay(v,H);if(x!=='failed'||mine!==recTurn)return}
+  else voiceLog={way:'tablet',voice:v};
+  H.forEach(h=>{if(recIdx[v].has(h))recGet(v,h).catch(()=>{})});
   for(let i=0;i<S.length;i++){if(mine!==recTurn)return;if(recIdx[v].has(H[i])){const r=await recPlay(v,H[i]);if(r==='stopped')return;if(r==='done'){await sleep(i<S.length-1?160:0);continue}}
     if(mine!==recTurn)return;await deviceSpeak(S[i])}}
 async function deviceSpeak(text){const cap=(4000+text.length*120)/(PACE[voicePref.pace]||.92),rate=PACE[voicePref.pace]||.92;
@@ -1077,7 +1089,7 @@ const rwd=b=>b==='ta'?RW().one:b==='ti'?RW().two:'rest';
 const RHY=[['ta','ta','ta','ta'],['ta','ta','ti','ta'],['ti','ti','ta','ta'],['ti','ta','ti','ta'],['ti','ti','ti','ta'],['ta','ta','ti','ti'],['ta','ti','ta','ta'],['ti','ta','ta','ta']];
 const RHYR=[['ta','rest','ta','rest'],['ta','ti','ta','rest'],['rest','ta','ta','ta'],['ti','ta','ta','rest'],['ta','ta','rest','ta'],['ti','ti','ta','rest']];
 const BEAT=650;
-function click(delay,acc){audio();const t=ac.currentTime+delay+.02,o=ac.createOscillator(),g=ac.createGain();o.frequency.value=acc?1760:1320;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(acc?.12:.07,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+.06);o.connect(g);g.connect(master);o.start(t);o.stop(t+.08)}
+function click(delay,acc){if(viaKeys()){/* a short high note on the piano keeps the beat */const m=acc?96:91,go=()=>{try{midiOut.send([0x90,m,acc?74:52]);later(()=>midiOut&&midiOut.send([0x80,m,0]),45)}catch(e){}};if(delay>.004)later(go,delay*1000);else go();return}audio(true);const t=ac.currentTime+delay+.02,o=ac.createOscillator(),g=ac.createGain();o.frequency.value=acc?1760:1320;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(acc?.12:.07,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+.06);o.connect(g);g.connect(master);o.start(t);o.stop(t+.08)}
 function rhySvg(card,lit){
   let h='<svg class="staff" viewBox="0 0 560 160" role="img" aria-label="rhythm">';
   card.forEach((b,i)=>{const x=70+i*135,col=i===lit?'var(--lead)':'var(--ink)';
@@ -3158,7 +3170,7 @@ function showParents(pk){
   $('#sp').value=store.fam.pedal||'no';$('#st').value=store.fam.thumb||'no';$('#sb').value=store.fam.scales||'six';
   $('#sk').value=String(store.fam.keys);$('#sv').value=viaPref();$('#ss').value=store.fam.speak?'1':'0';$('#sr').value=store.fam.rw||'tadi';
   acts.tpiano=()=>{audio();chord([60,64,67],0,1.5);$('#tmsg').textContent=(viaKeys()?'The C chord was sent to '+midiName+', so you should hear it from the piano.':'The C chord was played by this tablet.')+(midiState==='connected'?' The piano has sent '+midiSeen+' messages to this page.'+(midiSeen?'':' Press a key on the piano, and test again.'):'')};
-  acts.tvoice=()=>{hush();$('#tmsg').textContent='The voice always comes from the tablet’s sound. With the cable in, Android may send it to the piano’s speakers.';return speakNow('Hello. This is my voice. Let’s play the piano together.')};
+  acts.tvoice=()=>{hush();const M=$('#tmsg');M.textContent='The voice is starting…';setTimeout(()=>{const L=voiceLog,a=L.el;M.textContent=!recVoice()?'This device’s own voice was asked to speak. Choose Heart or Emma under “Choose the voice” to hear it from the piano.':L.error?'The voice did not play: '+L.error+'.':a?(a.currentTime>.4?'The voice is playing: '+a.currentTime.toFixed(1)+' of '+a.duration.toFixed(1)+' seconds. If you hear nothing, turn up the tablet’s media volume and the piano’s volume.':'The voice was started, but the tablet is not moving it along.'):'The voice is played by this tablet.'},2200);return speakNow('Hello. This is my voice. Let’s play the piano together.')};
   wireRestore(()=>{showParents(pk);$('#bkmsg').textContent='The backup is restored.'});
   acts.bksave=()=>{const n=saveBackup();$('#bkmsg').textContent='The backup is saved in your downloads as '+n+'. Keep a copy somewhere safe, such as your cloud drive.'};
   acts.bkshare=async()=>{const f=backupFile();try{if(!navigator.canShare({files:[f]}))throw 0;await navigator.share({files:[f],title:'Little Ears backup'});markBackup();$('#bkmsg').textContent='The backup was sent.'}catch(e){if(e&&e.name==='AbortError')return;const n=saveBackup();$('#bkmsg').textContent='This browser can’t send files, so the backup is saved in your downloads as '+n+'.'}};
