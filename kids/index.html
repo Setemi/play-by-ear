@@ -389,10 +389,13 @@ function staff(notes,hl,clef){
   if(hl&&hl.space!=null)h+='<rect x="10" y="'+y(hl.space+1)+'" width="540" height="24" fill="color-mix(in srgb,var(--lead) 16%,transparent)"/>';
   for(let i=0;i<5;i++)h+='<line x1="10" x2="550" y1="'+y(i*2)+'" y2="'+y(i*2)+'"/>';
   if(hl&&hl.line!=null)h+='<line x1="10" x2="550" y1="'+y(hl.line)+'" y2="'+y(hl.line)+'" style="stroke:var(--lead);stroke-width:5"/>';
-  h+=clef==='bass'?'<text class="clef" x="22" y="'+(y(6)+60)+'" font-size="92">&#119074;</text>':'<text class="clef" x="18" y="'+(y(2)+34)+'" font-size="106">&#119070;</text>';
-  notes.forEach((n,i)=>{const x=250+i*130;for(let q=-2;q>=n.p;q-=2)h+='<line x1="'+(x-28)+'" x2="'+(x+28)+'" y1="'+y(q)+'" y2="'+y(q)+'"/>';for(let q=10;q<=n.p;q+=2)h+='<line x1="'+(x-28)+'" x2="'+(x+28)+'" y1="'+y(q)+'" y2="'+y(q)+'"/>';h+='<ellipse class="nh'+(n.a?' a':'')+'" cx="'+x+'" cy="'+y(n.p)+'" rx="15.5" ry="11" transform="rotate(-20 '+x+' '+y(n.p)+')"/>'});
+  h+=!clef?'':clef==='bass'?'<text class="clef" x="22" y="'+(y(6)+60)+'" font-size="92">&#119074;</text>':'<text class="clef" x="18" y="'+(y(2)+34)+'" font-size="106">&#119070;</text>';
+  notes.forEach((n,i)=>{const x=250+i*130;for(let q=-2;q>=n.p;q-=2)h+='<line x1="'+(x-28)+'" x2="'+(x+28)+'" y1="'+y(q)+'" y2="'+y(q)+'"/>';for(let q=10;q<=n.p;q+=2)h+='<line x1="'+(x-28)+'" x2="'+(x+28)+'" y1="'+y(q)+'" y2="'+y(q)+'"/>';h+='<ellipse class="nh'+(n.a?' a':'')+'" cx="'+x+'" cy="'+y(n.p)+'" rx="15.5" ry="11" transform="rotate(-20 '+x+' '+y(n.p)+')"/>'+(n.t?'<text x="'+(x+30)+'" y="'+(y(n.p)+10)+'" style="font:700 30px Andika,sans-serif;paint-order:stroke;stroke:var(--bg);stroke-width:9px;stroke-linejoin:round;fill:var(--'+(n.a?'lead':'ink')+')">'+n.t+'</text>':'')});
   return h+'</svg>';
 }
+/* light keys and write their names on them */
+const showKeys=(...ms)=>{hint(m=>ms.includes(m));nameKeys(false,m=>ms.includes(m))};
+const noKeys=()=>{hint(()=>false);nameKeys(false,()=>false)};
 const CH=[
   {c:'cmaj',name:'C major',hex:'#d7263d',n:[60,64,67]},{c:'fmaj',name:'F major',hex:'#f2c230',n:[65,69,72]},{c:'gmaj',name:'G major',hex:'#1f5fd1',n:[55,59,62]},
   {c:'amin',name:'A minor',hex:'#2a9d5c',n:[57,60,64]},{c:'dmin',name:'D minor',hex:'#f07a1a',n:[62,65,69]},{c:'emin',name:'E minor',hex:'#7b3fb8',n:[64,67,71]},
@@ -776,13 +779,13 @@ const L={
    }},
  '1.4':{name:'Lines and spaces',strand:'Reading',async intro(){
    const box=h=>'<div style="width:100%;display:grid;justify-items:center" id="pic">'+h+'</div>';
-   q('These five lines are the staff.',box(staff([])));await show('These five lines are the staff.',500,'Music is written on these five lines. We call them the staff.');
-   setPic(staff([{p:4,a:1}],{line:4}));note(71,0,1);await show('This note is on a line.',700,'This note is sitting on a line. See how the line goes right through its middle.');
-   setPic(staff([{p:5,a:1}],{space:5}));note(72,0,1);await show('This note is in a space.',700,'This note is in a space. It sits between two lines, and no line goes through it.');
-   setPic(staff([{p:1,a:1}],{space:1}));note(65,0,1);await show('Another space.',500,'Here is another note in a space.');
-   setPic(staff([{p:6,a:1}],{line:6}));note(74,0,1);await show('Another line.',500,'And here is another note on a line.');
-   setPic(staff([{p:1},{p:6,a:1}]));await show('Higher on the staff sounds higher.',300,'Look at the two notes. The second note is higher on the staff. Now listen to them.');note(65,0,.8);note(74,.9,1);await nap(1700);await say('It sounds higher too.');
-   setPic(staff([{p:7},{p:2,a:1}]));await show('Lower on the staff sounds lower.',300,'Now the second note is lower on the staff. Listen to them.');note(76,0,.8);note(67,.9,1);await nap(1700);await say('It sounds lower too.');
+   q('These five lines are the staff.',box(staff([])));await show('These five lines are the staff.',500,'Today you will learn where notes are written. Notes are written on these five lines. We call them the staff.');
+   setPic(staff([{p:4,a:1,t:'line'}],{line:4}));note(71,0,1);await show('This note is on a line.',700,'This note is sitting on a line. See how the line goes right through its middle.');
+   setPic(staff([{p:5,a:1,t:'space'}],{space:5}));note(72,0,1);await show('This note is in a space.',700,'This note is in a space. It sits between two lines, and no line goes through it.');
+   setPic(staff([{p:1,a:1,t:'space'}],{space:1}));note(65,0,1);await show('Another space.',500,'Here is another note in a space.');
+   setPic(staff([{p:6,a:1,t:'line'}],{line:6}));note(74,0,1);await show('Another line.',500,'And here is another note on a line.');
+   setPic(staff([{p:1,t:'lower'},{p:6,a:1,t:'higher'}]));await show('Higher on the staff sounds higher.',300,'Look at the two notes. The second note is higher on the staff. Now listen to them.');note(65,0,.8);note(74,.9,1);await nap(1700);await say('It sounds higher too.');
+   setPic(staff([{p:7,t:'higher'},{p:2,a:1,t:'lower'}]));await show('Lower on the staff sounds lower.',300,'Now the second note is lower on the staff. Listen to them.');note(76,0,.8);note(67,.9,1);await nap(1700);await say('It sounds lower too.');
    await show('Now you try.',300,"Now it's your turn. Look carefully at the blue note.");await L['1.4'].q();
    },
    async q(){
@@ -866,7 +869,7 @@ Object.assign(L,{
    }},
  '2.2':{name:'C, E or G?',strand:'Ear',async intro(){
    q('Listen for the home note.','<div class="pic" id="pic"><div class="cnote pl">'+EAR+'</div></div>');
-   await show('Listen for the home note.',0,'In this game, I will always play the home note first. Our home note is C.');await home();
+   await show('This is the home note.',0,'Today you will learn to name a note by listening. I will always play the home note first. Our home note is C. Listen to it.');setPic(signs(['C']));await home();
    await show('Then one note.',0,'Then I will play one note. It might be C, E or G. Listen to each one.');
    for(const [s,t] of [['C','That was C. It sounds like home.'],['E','That was E. It is higher than C.'],['G','That was G. It is higher than E.']]){
      setPic(signs([s]));setPr('Listen…');await home();note(SOL[s],0,1.2);$('#sg0').classList.add('lit');await nap(1300);await show('That was '+s+'.',700,t);
@@ -942,17 +945,23 @@ Object.assign(L,{
      for(const l of shuffle(set)){setPr('Play '+l+'.');await say('Play '+andName(l)+'.');await findKey(LPC[l],l,()=>WHERE[l])}
    }},
  '2.4':{name:'Middle C on two staffs',strand:'Reading',async intro(){
-   q('Two staffs.',box(staff([],null,'treble').replace('class="staff"','class="staff sm"')+staff([],null,'bass').replace('class="staff"','class="staff sm"'))+kb(48,84));
-   await show('Two staffs.',0,'Music for the piano uses two staffs. The top one is the treble staff, for the higher notes. The curly mark on it is called the treble clef. The bottom one is the bass staff, for the lower notes. The mark on it, with two dots, is called the bass clef.');
-   q('This is middle C.',box(staff([{p:-2,a:1}],null,'treble').replace('class="staff"','class="staff sm"')+staff([{p:10,a:1}],null,'bass').replace('class="staff"','class="staff sm"'))+kb(48,84));centerKb(60);
-   await show('This is middle C.',0,'This is middle C. It is the C nearest the middle of the piano. On many keyboards it sits just under the name of the keyboard.');
-   hint(x=>x%12===0);await nap(400);await say('There are lots of Cs.');await nap(600);hint(x=>x===60);lightKey(60,1500);note(60,0,1.2);await show('This one is middle C.',400,'This one, in the middle, is middle C.');
-   await show('In the treble staff, it hangs below.',500,'On the treble staff, for the right hand, middle C hangs below the staff, on its own short line.');
-   await show('In the bass staff, it sits above.',500,'On the bass staff, for the left hand, middle C sits above the staff, on its own short line. It is the same key. The two pictures look different, but they show one key.');
-   setPic(staff([{p:-2},{p:-1,a:1}],null,'treble'));hint(x=>x===60||x===62);note(60,0,.8);note(62,.9,.9);
-   await show('A step is the very next key.',600,'When a note moves one step, it moves to the very next white key on the piano. On the staff, it moves from a line to the very next space, or from a space to the very next line.');
-   for(const [p,m,t,sp] of [[-1,62,'D is one step up.','One step up from middle C is D. Middle C is on its short line. D hangs just below the staff, in the space.'],[0,64,'E is on the bottom line.','One more step up is E. It sits on the bottom line of the treble staff.']]){
-     setPic(staff([{p:-2},{p,a:1}],null,'treble'));hint(x=>x===m);lightKey(m,900);note(m,0,1);await show(t,500,sp)}
+   const two=(a,b)=>staff(a,null,'treble').replace('class="staff"','class="staff sm"')+staff(b,null,'bass').replace('class="staff"','class="staff sm"');
+   q('Today: middle C.',kb(48,84));centerKb(60);hint(x=>x%12===0);nameKeys(false,m=>m%12===0);
+   await show('Here are some Cs.',300,'Today you will learn to read your first note. Look at the piano. There are many Cs.');
+   hint(x=>x===60);nameKeys(false,m=>m===60);lightKey(60,1500);note(60,0,1.2);await show('This is middle C.',500,'This one is middle C. It is the C nearest the middle of the piano.');
+   q('Piano music has two staffs.',box(two([],[])));await show('Piano music has two staffs.',400,'Music for the piano is written on two staffs.');
+   setPic(staff([],null,'treble'));await show('This is the treble staff.',400,'This is the treble staff. It is for the higher notes. The curly mark is called the treble clef.');
+   setPic(staff([],null,'bass'));await show('This is the bass staff.',400,'This is the bass staff. It is for the lower notes. The mark with two dots is called the bass clef.');
+   q('Middle C on the treble staff.',box(staff([{p:-2,a:1,t:'middle C'}],null,'treble'))+kb(48,84));centerKb(60);showKeys(60);note(60,0,1);
+   await show('Middle C on the treble staff.',500,'On the treble staff, middle C is just below the staff, on its own short line.');
+   setPic(staff([{p:10,a:1,t:'middle C'}],null,'bass'));note(60,0,1);
+   await show('Middle C on the bass staff.',500,'On the bass staff, middle C is just above the staff, on its own short line.');
+   setPic(two([{p:-2,a:1,t:'middle C'}],[{p:10,a:1,t:'middle C'}]));await show('It is the same key.',500,'The two pictures look different, but they show the same key.');
+   setPic(staff([{p:-2,t:'C'},{p:-1,a:1,t:'D'}],null,'treble'));showKeys(60,62);note(60,0,.8);note(62,.9,.9);
+   await show('A step is the very next white key.',600,'A step goes to the very next white key. One step to the right of middle C is D. On the staff, D hangs just below the bottom line.');
+   setPic(staff([{p:-1,t:'D'},{p:0,a:1,t:'E'}],null,'treble'));showKeys(62,64);note(62,0,.8);note(64,.9,.9);
+   await show('E is on the bottom line.',600,'One more step is E. On the staff, E is on the bottom line. A step goes from a line to the next space, or from a space to the next line.');
+   nameKeys(false,()=>false);
    hint(()=>false);taught('2.4');await show('Now you try.',300,'Now it is your turn. I will show you a note. Find it on the piano and play it.');await L['2.4'].q();
    },
    async q(){
@@ -968,7 +977,7 @@ Object.assign(L,{
      const items=[['t-2',true],['t-1',true],['t0',false],['b10',false]];
      for(const [key,help] of items){const cl=key[0]==='t'?'treble':'bass',p=+key.slice(1),N=MC[key],nm=N.n.split(',')[0];
        q('Play this note.',box(staff([{p,a:1}],null,cl))+kb(48,84));centerKb(60);if(help)hint(x=>x===N.m);
-       await say(help?'Now we read together. This note is '+N.n+'. I have lit its key for you. Play it.':'Now read this note on your own. There is no light to help you this time. Play it.');
+       await say(help?'Now we read together. This note is '+N.n+'. I have lit its key for you. Play it.':'Now read this note on your own. Is it middle C, or is it one or two steps away? Play it.');
        await findRead(N.m,nm,N.n,'middle C',{60:0,62:1,64:2,59:-1}[N.m]);hint(()=>false)}
    }}
 });
@@ -1047,7 +1056,7 @@ const markBeat=(res,card)=>setPic(rhySvg(card,res.beat));
 const PAD='<div class="answers"><button class="ans" data-pad="1" style="min-width:220px;min-height:130px"><span>Tap</span></button></div>';
 /* 3.6: notes near treble G on the treble staff. p is the place on the staff: 0 is the bottom line */
 const NEARG={E:0,F:1,G:2,A:3,B:4};
-const nearG=(pat,hl=-1)=>mstaff(pat.map((s,i)=>({x:190+i*92,ps:[NEARG[s]],a:i===hl})),'treble');
+const nearG=(pat,hl=-1,names=false)=>mstaff(pat.map((s,i)=>({x:190+i*92,ps:[NEARG[s]],a:i===hl,t:names?s:''})),'treble');
 const NEARW={E:'This note is on the line just below the treble G line. That is a skip below G, so it is E.',F:'This note is in the space just below the treble G line. That is a step below G, so it is F.',G:'This note is on the line that the treble clef curls around, so it is G.',A:'This note is in the space just above the treble G line. That is a step above G, so it is A.',B:'This note is on the line just above the treble G line. That is a skip above G, so it is B.'};
 const PATS36B=[['G','F','E'],['E','F','G'],['G','A','B'],['B','A','G'],['G','B','G'],['E','G','B'],['G','F','G','A'],['B','G','E'],['A','G','F','E'],['G','A','B','G']];
 const PATS36=[['G','E'],['G','E','G'],['G','A','G','E'],['E','G','A'],['A','G','E'],['G','G','A','G'],['E','E','G'],['G','A','G']];
@@ -1057,7 +1066,7 @@ function lvlUp(id,r){const st=lst(id),d=today();if(r>=8){st.d8=st.d8||[];if(!st.
 Object.assign(L,{
  '3.1':{name:'C, D, E, G or A?',strand:'Ear',async intro(){
    q('Listen for D.',signs(['C','D','E'])+kb(48,84));centerKb(62);
-   await show('Listen for D.',0,'Today we will listen for one more note. It is D.');
+   await show('Listen for D.',0,'You can name C, E and G by listening. Today you will learn how D and A sound after the home note.');
    $('#sg1').classList.add('lit');hint(m=>m%12===2);lightKey(62,900);note(62,0,1);await show('This is D.',600,'This is D. It is the white key between C and E.');
    note(62,0,.9);await nap(1000);note(62,0,.9);await show('Now sing D with the piano.',2000,'Now sing D with the piano.');$('#sg1').classList.remove('lit');hint(()=>false);
    await show('D is between C and E.',0,'D sits between C and E. Listen to C, D and E.');
@@ -1159,16 +1168,17 @@ Object.assign(L,{
    }},
 
  '3.4':{name:'Treble G and bass F',strand:'Reading',async intro(){
-   q('Two new landmarks.',box(staff([{p:2,a:1}],{line:2},'treble'))+kb(48,84));centerKb(60);
-   await show('Treble G.',0,'You know middle C. Now meet two more landmark notes. The treble clef curls around one line. The note on that line is G, so we call it treble G.');
-   lightKey(60,900);hint(m=>m===60);await nap(700);hint(m=>m===67);lightKey(67,900);note(67,0,1);await show('The first G to the right of middle C.',500,'On the piano, treble G is the first G to the right of middle C.');
-   setPic(staff([{p:6,a:1}],{line:6},'bass'));hint(m=>m===60);
-   await show('Bass F.',0,'The bass clef has two dots. They sit on either side of one line. The note on that line is F, so we call it bass F.');
-   hint(m=>m===53);lightKey(53,900);note(53,0,1);await show('The first F to the left of middle C.',500,'On the piano, bass F is the first F to the left of middle C.');
-   setPic(staff([{p:2},{p:3,a:1}],null,'treble'));hint(m=>m===67||m===69);note(67,0,.8);note(69,.9,.9);
-   await show('A step: the very next white key.',500,'A step goes to the very next white key. On the staff, a step goes from a line to the very next space, or from a space to the very next line. This is A, one step up from treble G.');
-   setPic(staff([{p:2},{p:4,a:1}],null,'treble'));hint(m=>m===67||m===71);note(67,0,.8);note(71,.9,.9);
-   await show('A skip: jump over one white key.',500,'A skip jumps over one white key. On the staff, a skip goes from a line to the next line, or from a space to the next space. This is B, a skip up from treble G.');
+   q('Two new landmarks.',box(staff([{p:-2,a:1,t:'middle C'}],null,'treble'))+kb(48,84));centerKb(60);showKeys(60);
+   await show('Two new landmarks.',500,'You can read middle C. It is a landmark, which means a note that you know at once. It helps you find other notes. Today you will learn two more landmarks.');
+   setPic(staff([{p:2,a:1,t:'treble G'}],{line:2},'treble'));await show('This is treble G.',500,'The treble clef curls around this line. The note on this line is G, so we call it treble G.');
+   showKeys(60,67);lightKey(67,900);note(67,0,1);await show('The first G to the right of middle C.',600,'On the piano, treble G is the first G to the right of middle C.');
+   setPic(staff([{p:6,a:1,t:'bass F'}],{line:6},'bass'));noKeys();await show('This is bass F.',500,'The bass clef has two dots, with a line between them. The note on this line is F, so we call it bass F.');
+   showKeys(53,60);lightKey(53,900);note(53,0,1);await show('The first F to the left of middle C.',600,'On the piano, bass F is the first F to the left of middle C.');
+   setPic(staff([{p:2,t:'G'},{p:3,a:1,t:'A'}],null,'treble'));showKeys(67,69);note(67,0,.8);note(69,.9,.9);
+   await show('A step: the very next white key.',600,'You know that a step goes to the very next white key. One step above treble G is A.');
+   setPic(staff([{p:2,t:'G'},{p:4,a:1,t:'B'}],null,'treble'));showKeys(67,71);note(67,0,.8);note(71,.9,.9);
+   await show('A skip: jump over one white key.',600,'A skip jumps over one white key. On the staff, it goes from a line to the next line, or from a space to the next space. A skip above treble G is B.');
+   nameKeys(false,()=>false);
    hint(()=>false);taught('3.4');await show('Now you try.',300,'Now it is your turn. Find the landmark first. Then see if the note is a step or a skip away.');await L['3.4'].q();
    },
    async q(){
@@ -1223,14 +1233,14 @@ Object.assign(L,{
    },
    done(r){const st=lvlUp('3.5',r);if(r>=8&&!st.rest){st.rest=true;st.intros=0;return false}return !!st.rest&&r>=9}},
  '3.6':{name:'Read the notes near treble G',strand:'Reading',async intro(){
-   q('Start at treble G.',box(nearG(['G'],0)));
-   await show('Start at treble G.',0,'You know treble G. It is on the line that the treble clef curls around. When you know one note, you can read the notes around it.');note(67,0,1);await nap(1100);
-   setPic(nearG(['G','E'],1));await show('E is a skip below G.',0,'E is a skip below G. G is on a line, and E is on the line just below. Listen to G, and then to E.');note(67,0,.7);note(64,.8,.9);await nap(1800);
-   setPic(nearG(['G','A'],1));await show('A is a step above G.',0,'A is a step above G. G is on a line, and A is in the space just above. Listen to G, and then to A.');note(67,0,.7);note(69,.8,.9);await nap(1800);
-   if(lst('3.6').moved){setPic(nearG(['G','F'],1));await show('F is a step below G.',0,'F is a step below G, in the space just below. Listen to G, and then to F.');note(67,0,.7);note(65,.8,.9);await nap(1800);
-     setPic(nearG(['G','B'],1));await show('B is a skip above G.',0,'B is a skip above G, on the line just above. Listen to G, and then to B.');note(67,0,.7);note(71,.8,.9);await nap(1800)}
-   setPic(nearG(['G','E','G','A']));await show('Read it: G, E, G, A.',0,'Now read this little tune: G, E, G, A. Sing the names with the piano.');
-   for(const [j,m] of [67,64,67,69].entries()){setPic(nearG(['G','E','G','A'],j));note(m,0,.6);await nap(700)}
+   q('Start at treble G.',box(nearG(['G'],0,true)));
+   await show('Start at treble G.',0,'You know treble G. It is on the line that the treble clef curls around. Today you will learn to read the notes around it.');note(67,0,1);await nap(1100);
+   setPic(nearG(['G','E'],1,true));await show('E is a skip below G.',0,'E is a skip below G. G is on a line, and E is on the line just below. Listen to G, and then to E.');note(67,0,.7);note(64,.8,.9);await nap(1800);
+   setPic(nearG(['G','A'],1,true));await show('A is a step above G.',0,'A is a step above G. G is on a line, and A is in the space just above. Listen to G, and then to A.');note(67,0,.7);note(69,.8,.9);await nap(1800);
+   if(lst('3.6').moved){setPic(nearG(['G','F'],1,true));await show('F is a step below G.',0,'F is a step below G, in the space just below. Listen to G, and then to F.');note(67,0,.7);note(65,.8,.9);await nap(1800);
+     setPic(nearG(['G','B'],1,true));await show('B is a skip above G.',0,'B is a skip above G, on the line just above. Listen to G, and then to B.');note(67,0,.7);note(71,.8,.9);await nap(1800)}
+   setPic(nearG(['G','E','G','A'],-1,true));await show('Read it: G, E, G, A.',0,'Now read this little tune: G, E, G, A. Sing the names with the piano.');
+   for(const [j,m] of [67,64,67,69].entries()){setPic(nearG(['G','E','G','A'],j,true));note(m,0,.6);await nap(700)}
    await show('Now you try.',300,'Now it is your turn. Read the notes, sing their names, then play them.');await L['3.6'].q();
    },
    async q(){
@@ -1282,6 +1292,7 @@ function mstaff(items,clef,opt){
   items.forEach(it=>{const x=it.x;
     for(const p of it.ps){for(let q=-2;q>=p;q-=2)h+='<line x1="'+(x-24)+'" x2="'+(x+24)+'" y1="'+y(q)+'" y2="'+y(q)+'"/>';for(let q=10;q<=p;q+=2)h+='<line x1="'+(x-24)+'" x2="'+(x+24)+'" y1="'+y(q)+'" y2="'+y(q)+'"/>'}
     const col=it.a?'var(--lead)':'var(--ink)';
+    if(it.t)h+='<text x="'+(x+22)+'" y="'+(y(it.ps[0])+9)+'" style="font:700 26px Andika,sans-serif;paint-order:stroke;stroke:var(--bg);stroke-width:8px;stroke-linejoin:round;fill:'+col+'">'+it.t+'</text>';
     it.ps.forEach(p=>{h+=it.hollow?'<ellipse cx="'+x+'" cy="'+y(p)+'" rx="13" ry="9" transform="rotate(-20 '+x+' '+y(p)+')" fill="none" style="stroke:'+col+';stroke-width:3.5"/>':'<ellipse cx="'+x+'" cy="'+y(p)+'" rx="14" ry="10" transform="rotate(-20 '+x+' '+y(p)+')" fill="'+col+'"/>'});
     if(it.stem){const top=Math.max(...it.ps),up=top<4;h+='<line x1="'+(up?x+12:x-12)+'" x2="'+(up?x+12:x-12)+'" y1="'+y(up?Math.min(...it.ps):top)+'" y2="'+(up?y(top)-62:y(Math.min(...it.ps))+62)+'" style="stroke:'+col+';stroke-width:3"/>'}
   });
