@@ -225,7 +225,7 @@ function synth(m,delay,dur,vel){
   ns.buffer=nb;bp.type='bandpass';bp.frequency.value=Math.min(6000,f*4);bp.Q.value=1.2;ng.gain.value=.05*vel;
   ns.connect(bp);bp.connect(ng);ng.connect(out);ns.start(t);
 }
-let midiAcc=null,midiOut=null,midiIn=0,midiState='none',midiName='',midiSeen=0;
+let midiAcc=null,midiWhy='',heardKey=false,lookT=0,looks=0,midiOut=null,midiIn=0,midiState='none',midiName='',midiSeen=0;
 const sounding=new Map(),dueT=new Set();
 const later=(f,ms)=>{const t=setTimeout(()=>{dueT.delete(t);f()},ms);dueT.add(t)};
 function offKey(m){const n=(sounding.get(m)||1)-1;if(n>0){sounding.set(m,n);return}sounding.delete(m);try{midiOut&&midiOut.send([0x80,m,0])}catch(e){}}
@@ -268,7 +268,7 @@ const RECV=[['heart','Heart','American'],['emma','Emma','British'],['michael','M
 const hash53=t=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return (4294967296*(2097151&b)+(a>>>0)).toString(16)};
 const sentences=t=>(t.match(/[^.!?]+[.!?]+["”’)]*|[^.!?]+$/g)||[]).map(x=>x.trim()).filter(Boolean);
 let recReady=null,recAudio=null,recStop=null;
-/* With the cable in, Android sends the sound to the piano. On a real tablet that worked for an ordinary music file and not for short one-channel clips,
+/* With the cable in, Android sends the sound to the piano, and it can do that even when the page does not see the piano's keys, so this way is always used. On a real tablet that worked for an ordinary music file and not for short one-channel clips,
    so the sentences are joined into one music file: two channels, 44,100 samples a second, with a little silence before and after. */
 const pcmBuf=new Map();let decoder=null;
 function recPcm(v,h){const k=v+'/'+h;if(!pcmBuf.has(k)){decoder=decoder||new OfflineAudioContext(2,1,44100);pcmBuf.set(k,fetch('voice/'+k+'.ogg').then(x=>x.ok?x.arrayBuffer():Promise.reject()).then(b=>decoder.decodeAudioData(b)).then(b=>b.getChannelData(0)));if(pcmBuf.size>80)pcmBuf.delete(pcmBuf.keys().next().value)}return pcmBuf.get(k)}
@@ -297,7 +297,7 @@ async function recPlay(v,h){let u;const mine=recTurn;try{u=await Promise.race([r
 let recTurn=0;
 async function speakNow(text){await loadRec();const v=!tts&&recVoice();if(!v)return deviceSpeak(text);
   const mine=++recTurn,S=sentences(text),H=S.map(hash53);
-  if(real()&&H.length&&H.every(h=>recIdx[v].has(h))){const x=await cablePlay(v,H);if(x!=='failed'||mine!==recTurn)return}
+  if(window.OfflineAudioContext&&H.length&&H.every(h=>recIdx[v].has(h))){const x=await cablePlay(v,H);if(x!=='failed'||mine!==recTurn)return}
   else voiceLog={way:'tablet',voice:v};
   H.forEach(h=>{if(recIdx[v].has(h))recGet(v,h).catch(()=>{})});
   for(let i=0;i<S.length;i++){if(mine!==recTurn)return;if(recIdx[v].has(H[i])){const r=await recPlay(v,H[i]);if(r==='stopped')return;if(r==='done'){await sleep(i<S.length-1?160:0);continue}}
@@ -416,15 +416,19 @@ document.addEventListener('pointerdown',e=>{const k=e.target.closest('[data-m]')
 /* when the cable goes in or out, Android moves the sound to another speaker. The old sound engine stays silent, so a new one is made for the next sound */
 const wakeSound=(moved)=>{try{if(!ac)return;if(moved===true){const old=ac;ac=null;master=null;setTimeout(()=>old.close().catch(()=>{}),50)}else if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}};
 try{navigator.mediaDevices&&navigator.mediaDevices.addEventListener('devicechange',()=>wakeSound(true))}catch(e){}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){wakeSound();if(midiAcc)initMidi()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){wakeSound();looks=0;if(midiAcc)initMidi()}});
+/* the piano may be switched on late, or be let go by another page a moment later */
+function lookAgain(){clearTimeout(lookT);if(looks>=24||document.hidden)return;lookT=setTimeout(()=>{if(midiState==='connected'||midiState==='unsupported')return;looks++;initMidi()},5000)}
+const whyNoPiano=()=>({connected:'The piano is connected'+(midiName?' as '+midiName:'')+'.',ready:'This page can listen to a piano, but the tablet does not show one. Check that the piano is on and the cable is in.',busy:'The tablet shows the piano, but this page could not open it'+(midiWhy?' ('+midiWhy+')':'')+'. Close the other tabs that use the piano.',blocked:'The browser did not let this page use the piano'+(midiWhy?' ('+midiWhy+')':'')+'. Tap the lock beside the address, and allow MIDI devices.',unsupported:'This browser cannot listen to a piano. Use Chrome.',none:'This page is still looking for the piano.'})[midiState]||'';
 async function initMidi(){
   if(!navigator.requestMIDIAccess){midiState='unsupported';status();return}
   try{
     const acc=await navigator.requestMIDIAccess();
     if(midiAcc&&midiAcc!==acc){midiAcc.onstatechange=null;midiAcc.inputs.forEach(i=>{i.onmidimessage=null})}midiAcc=acc;
-    const bind=()=>{midiIn=0;held.clear();pedal=false;acc.inputs.forEach(i=>{if(i.state==='disconnected'||/through/i.test(i.name||''))return;midiIn++;midiName=i.name||'a keyboard';try{const o=i.open&&i.open();if(o&&o.catch)o.catch(()=>{midiState='busy';status()})}catch(e){}i.onmidimessage=e=>{if(!e.data||!e.data.length)return;midiSeen++;const[s,d1,d2]=e.data,c=s&0xf0;if(c===0x90&&d2>0){held.add(d1);keyDown(d1,'midi',d2)}else if(c===0x80||(c===0x90&&d2===0)){held.delete(d1);keyUp(d1);if(heldFn)heldFn()}else if(c===0xb0&&d1===64){const on=d2>=64;if(on!==pedal){pedal=on;pedalLog.push([performance.now(),on]);if(pedalLog.length>60)pedalLog.shift()}}}});midiOut=null;acc.outputs.forEach(o=>{if(!midiOut&&o.state!=='disconnected'&&!/through/i.test(o.name||''))midiOut=o});midiState=midiIn?'connected':'ready';status()};
-    acc.onstatechange=()=>{const was=midiIn;bind();wakeSound(was!==midiIn)};bind();
-  }catch(e){midiState='blocked';status()}
+    const bind=()=>{midiIn=0;held.clear();pedal=false;acc.inputs.forEach(i=>{if(i.state==='disconnected'||/through/i.test(i.name||''))return;midiIn++;midiName=i.name||'a keyboard';try{const o=i.open&&i.open();if(o&&o.catch)o.catch(e=>{midiWhy=String(e&&e.message||e);if(!heardKey){midiState='busy';status();lookAgain()}})}catch(e){}i.onmidimessage=e=>{if(!e.data||!e.data.length)return;midiSeen++;heardKey=true;if(midiState!=='connected'){midiState='connected';status()}const[s,d1,d2]=e.data,c=s&0xf0;if(c===0x90&&d2>0){held.add(d1);keyDown(d1,'midi',d2)}else if(c===0x80||(c===0x90&&d2===0)){held.delete(d1);keyUp(d1);if(heldFn)heldFn()}else if(c===0xb0&&d1===64){const on=d2>=64;if(on!==pedal){pedal=on;pedalLog.push([performance.now(),on]);if(pedalLog.length>60)pedalLog.shift()}}}});midiOut=null;acc.outputs.forEach(o=>{if(!midiOut&&o.state!=='disconnected'&&!/through/i.test(o.name||''))midiOut=o});midiState=midiIn?'connected':'ready';status()};
+    acc.onstatechange=()=>{const was=midiIn;bind();wakeSound(was!==midiIn);if(midiState!=='connected')lookAgain()};bind();
+    if(midiState!=='connected')lookAgain();
+  }catch(e){midiWhy=String(e&&e.message||e);midiState='blocked';status()}
 }
 function status(){const p=$('#kbd');p.classList.toggle('on',midiState==='connected');p.querySelector('span').textContent=midiState==='connected'?'Keyboard connected':midiState==='busy'?'Piano is busy: tap to try again':'On-screen keys'}
 
@@ -3202,7 +3206,7 @@ function showParents(pk){
   $('#sp').value=store.fam.pedal||'no';$('#st').value=store.fam.thumb||'no';$('#sb').value=store.fam.scales||'six';
   $('#sk').value=String(store.fam.keys);$('#sv').value=viaPref();$('#ss').value=store.fam.speak?'1':'0';$('#sr').value=store.fam.rw||'tadi';
   acts.tpiano=()=>{audio();chord([60,64,67],0,1.5);$('#tmsg').textContent=(viaKeys()?'The C chord was sent to '+midiName+', so you should hear it from the piano.':'The C chord was played by this tablet.')+(midiState==='connected'?' The piano has sent '+midiSeen+' messages to this page.'+(midiSeen?'':' Press a key on the piano, and test again.'):'')};
-  acts.tvoice=()=>{hush();const M=$('#tmsg');M.textContent='The voice is starting…';setTimeout(()=>{const L=voiceLog,a=L.el;M.textContent=!recVoice()?'This device’s own voice was asked to speak. Choose Heart or Emma under “Choose the voice” to hear it from the piano.':L.error?'The voice did not play: '+L.error+'.':a?(a.currentTime>.4?'The voice is playing: '+a.currentTime.toFixed(1)+' of '+a.duration.toFixed(1)+' seconds. If you hear nothing, turn up the tablet’s media volume and the piano’s volume.':'The voice was started, but the tablet is not moving it along.'):'The voice is played by this tablet.'},2200);return speakNow('Hello. This is my voice. Let’s play the piano together.')};
+  acts.tvoice=()=>{hush();const M=$('#tmsg');M.textContent='The voice is starting. '+whyNoPiano();setTimeout(()=>{const L=voiceLog,a=L.el;M.textContent=!recVoice()?'This device’s own voice was asked to speak. Choose Heart or Emma under “Choose the voice” to hear it from the piano.':L.error?'The voice did not play: '+L.error+'.':a?(a.currentTime>.4?'The voice is playing: '+a.currentTime.toFixed(1)+' of '+a.duration.toFixed(1)+' seconds. If you hear nothing, turn up the tablet’s media volume and the piano’s volume.':'The voice was started, but the tablet is not moving it along.'):'The voice was played as separate sentences.';M.textContent+=' '+whyNoPiano()},2200);return speakNow('Hello. This is my voice. Let’s play the piano together.')};
   wireRestore(()=>{showParents(pk);$('#bkmsg').textContent='The backup is restored.'});
   acts.bksave=()=>{const n=saveBackup();$('#bkmsg').textContent='The backup is saved in your downloads as '+n+'. Keep a copy somewhere safe, such as your cloud drive.'};
   acts.bkshare=async()=>{const f=backupFile();try{if(!navigator.canShare({files:[f]}))throw 0;await navigator.share({files:[f],title:'Little Ears backup'});markBackup();$('#bkmsg').textContent='The backup was sent.'}catch(e){if(e&&e.name==='AbortError')return;const n=saveBackup();$('#bkmsg').textContent='This browser can’t send files, so the backup is saved in your downloads as '+n+'.'}};
@@ -3214,7 +3218,7 @@ async function go(where){
   try{
     if(where==='kids')return showKids();
     if(where==='child')return showChild();
-    if(where==='kbd'){const p=$('#kbd').querySelector('span');p.textContent='Looking for the piano…';await initMidi();return}
+    if(where==='kbd'){const p=$('#kbd').querySelector('span');p.textContent='Looking for the piano…';looks=0;await initMidi();return}
     audio();abortAll();
     if(where==='lesson'){view='play';await lesson()}
     if(where==='chords'){view='play';await chords()}
