@@ -86,6 +86,7 @@ h2{font-size:24px;margin:0 0 10px;line-height:1.2}
 .kb .b .pel{bottom:12px;width:20px;height:20px;margin-left:-10px}
 .kb .pel.p3{background:#f6cf1f}.kb .pel.p4{background:#1f8fe5}.kb .pel.p4:empty::after{content:'';width:8px;height:8px;border-radius:50%;background:#fff}
 .kb .pel.sq{border-radius:7px}.kb .b .pel.sq{border-radius:6px}.kb .pel.sm{font-size:12px}.kb .b .pel.sm{font-size:10px;letter-spacing:-.5px}
+.pickrow button:disabled{opacity:.45;border-style:dashed}.songlist{width:100%;display:grid;gap:10px}.songrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line);text-align:left;font-size:21px}
 .pickrow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}.pickrow button{min-height:46px;padding:8px 14px;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:700 17px Andika,sans-serif;cursor:pointer}.pickrow button.on{background:var(--lead);border-color:var(--lead);color:#fff}
 .kb .nm{position:absolute;left:0;right:0;bottom:8px;text-align:center;font:700 18px/1.05 Andika,sans-serif;color:#16181d;pointer-events:none}.kb .b .nm{bottom:7px;font-size:12px;color:#fff}
 .kb .b .pel.sm{width:30px;height:30px;margin-left:-15px;font-size:13px}.kb .pel.w{background:#e3e8ef;border-color:#16181d;box-shadow:none;color:#16181d}.kb .pel.y{background:#f7ca2a;border-color:#16181d;box-shadow:none;color:#16181d}
@@ -2743,6 +2744,159 @@ async function songTime(){
     setPr('Now listen at full speed.');await say('Now listen to it at full speed.');await playSong(sg);}
   return true;
 }
+
+/* ---------- songs to learn: listen and sing, play, read, then two hands ---------- */
+/* A bar is written as key names with lengths: E is one beat, E2 two beats, E4 four, Eh half a beat, R a rest of one beat.
+   low: the left hand's low notes for each bar. phrases: the lines, as bar numbers. All six are old songs that nobody owns. */
+const LEARN=[
+ {id:'hcb',title:'Hot Cross Buns',bpm:88,skill:'three keys next to each other',
+  bars:['E D C2','E D C2','Ch Ch Ch Ch Dh Dh Dh Dh','E D C2'],words:['Hot','cross','buns,','hot','cross','buns.','One','a','pen-','ny,','two','a','pen-','ny,','hot','cross','buns.'],
+  phrases:[[0,2],[2,4]],low:['C4','C4','C2 G2','C4'],why:'This song uses only three keys: C, D and E.',
+  ask:{q:'Which key does the song finish on?',o:['C','D','E'],a:'C',yes:'The song finishes on C, the home note, so it sounds finished.'}},
+ {id:'mary',title:'Mary Had a Little Lamb',bpm:96,skill:'a jump from E to G',
+  bars:['E D C D','E E E2','D D D2','E G G2','E D C D','E E E E','D D E D','C4'],words:['Ma-','ry','had','a','lit-','tle','lamb,','lit-','tle','lamb,','lit-','tle','lamb.','Ma-','ry','had','a','lit-','tle','lamb,','its','fleece','was','white','as','snow.'],
+  phrases:[[0,4],[4,8]],low:['C4','C4','G4','C4','C4','C4','G4','C4'],why:'Most of this song moves to the very next key. In one place, it jumps from E to G, and leaves out F.',
+  ask:{q:'Which key does the song leave out, between E and G?',o:['D','F','A'],a:'F',yes:'E to G leaves out F, so the song jumps over it.'}},
+ {id:'ode',title:'Ode to Joy',bpm:100,skill:'five fingers on five keys',
+  bars:['E E F G','G F E D','C C D E','E D D2','E E F G','G F E D','C C D E','D C C2'],words:null,
+  phrases:[[0,4],[4,8]],low:['C4','G4','C4','G4','C4','G4','C4','G2 C2'],why:'This song uses five keys, C to G, so each finger has its own key.',
+  ask:{q:'The two lines are almost the same. Where are they different?',o:['The start','The end'],a:'The end',yes:'The first line finishes on D, and the second line finishes on C.'}},
+ {id:'jingle',title:'Jingle Bells',bpm:112,skill:'the same key again and again, in time',
+  bars:['E E E2','E E E2','E G C D','E4','F F F F','F E E Eh Eh','G G F D','C4'],words:['Jin-','gle','bells,','jin-','gle','bells,','jin-','gle','all','the','way.','Oh','what','fun','it','is','to','ride','in','a','one-','horse','o-','pen','sleigh.'],
+  phrases:[[0,4],[4,8]],low:['C4','C4','C4','C4','G4','C4','G4','C4'],why:'This song plays the same key again and again, so you can practise playing in time.',
+  ask:{q:'How many times do you play E before the song moves to G?',o:['3','5','7'],a:'7',yes:'You play E seven times, and then the song jumps to G.'}},
+ {id:'saints',title:'When the Saints Go Marching In',bpm:108,skill:'starting after the first beat',
+  bars:['R C E F','G4','R C E F','G4','R R E F','G2 E2','C2 D2','C4'],words:['Oh','when','the','saints','go','march-','ing','in,','when','the','saints','go','march-','ing','in.'],
+  phrases:[[0,4],[4,8]],low:['C4','C4','C4','C4','C4','C4','C2 G2','C4'],why:'This song starts with a rest, so you wait for one beat before you play.',
+  ask:{q:'What comes first in this song?',o:['A note','A rest'],a:'A rest',yes:'The song starts with a rest. Count one, and then play C on beat two.'}},
+ {id:'twinkle',title:'Twinkle, Twinkle, Little Star',bpm:92,skill:'a jump from C to G, and a reach to A',
+  bars:['C C G G','A A G2','F F E E','D D C2','G G F F','E E D2','G G F F','E E D2','C C G G','A A G2','F F E E','D D C2'],words:['Twin-','kle,','twin-','kle,','lit-','tle','star,','how','I','won-','der','what','you','are.','Up','a-','bove','the','world','so','high,','like','a','dia-','mond','in','the','sky.','Twin-','kle,','twin-','kle,','lit-','tle','star,','how','I','won-','der','what','you','are.'],
+  phrases:[[0,4],[4,8],[8,12]],low:['C4','C4','G2 C2','G2 C2','C2 G2','C2 G2','C2 G2','C2 G2','C4','C4','G2 C2','G2 C2'],why:'This song jumps from C to G, and then your little finger reaches to A.',
+  ask:{q:'After the first two Cs, which key does the song jump to?',o:['D','G','B'],a:'G',yes:'The song jumps from C to G.'}}];
+const SMIDI={C:60,D:62,E:64,F:65,G:67,A:69},SFING={C:1,D:2,E:3,F:4,G:5,A:5};
+/* every note with its length, bar, place in the bar, word and low note */
+function songNotes(sg){const out=[];let w=0;sg.bars.forEach((b,bi)=>{let at=0;for(const t of b.split(' ')){const l=t[0],d=t.slice(1)==='h'?.5:+t.slice(1)||1;out.push({l:l==='R'?null:l,d,b:bi,at,m:SMIDI[l],w:l!=='R'&&sg.words?sg.words[w]:''});if(l!=='R')w++;at+=d}
+  if(at!==4)throw new Error(sg.id+' bar '+bi)});
+  if(sg.words&&w!==sg.words.length)throw new Error(sg.id+' words '+w);return out}
+const songLow=(sg,b)=>{let at=0;return sg.low[b].split(' ').map(t=>{const d=+t.slice(1),x={l:t[0],m:t[0]==='C'?48:43,d,at};at+=d;return x})};
+const inBars=(sg,a,b)=>songNotes(sg).filter(n=>n.b>=a&&n.b<b);
+const keysOf=N=>N.filter(n=>n.l);
+/* a line of a song as blocks: a longer block is a longer note, and a higher block is a higher note. o.names, o.words, o.fingers, o.hi (index among the played notes), o.done */
+function songBlocks(sg,a,b,o={}){const U=960/((b-a)*4),lv={C:5,D:4,E:3,F:2,G:1,A:0},top=lvMin(sg)*20,H=212-top;let h='',k=0;
+  for(let i=1;i<b-a;i++)h+='<path d="M'+(20+i*4*U)+' 4V'+(H-34)+'" stroke="var(--line)" stroke-width="2"/>';
+  for(const n of inBars(sg,a,b)){const x=20+((n.b-a)*4+n.at)*U,w=n.d*U-6;if(!n.l){h+='<text x="'+(x+w/2)+'" y="'+(H-90)+'" text-anchor="middle" style="font:700 20px Andika,sans-serif;fill:var(--mute)">rest</text>';continue}
+    const y=6+lv[n.l]*20-top,on=k===o.hi,dn=k<(o.done||0);h+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="52" rx="12" fill="'+(on?'var(--lead)':dn?'color-mix(in srgb,var(--lead) 22%,var(--bg))':'var(--soft)')+'" stroke="'+(on||dn?'var(--lead)':'var(--line)')+'" stroke-width="2"/>';
+    if(o.names)h+='<text x="'+(x+w/2)+'" y="'+(y+(o.fingers?27:36))+'" text-anchor="middle" style="font:700 '+(w<34?22:27)+'px Andika,sans-serif;fill:'+(on?'#fff':'var(--ink)')+'">'+n.l+'</text>'+(o.fingers?'<text x="'+(x+w/2)+'" y="'+(y+46)+'" text-anchor="middle" style="font:400 15px Andika,sans-serif;fill:'+(on?'#fff':'var(--mute)')+'">'+SFING[n.l]+'</text>':'');
+    if(o.words&&n.w)h+='<text x="'+(x+w/2)+'" y="'+(H-8)+'" text-anchor="middle" style="font:'+(on?700:400)+' '+(w<34?15:20)+'px Andika,sans-serif;fill:'+(on?'var(--lead)':'var(--ink)')+'">'+esc(n.w)+'</text>';k++}
+  return '<svg viewBox="0 0 1000 '+H+'" style="width:min(100%,960px);height:auto" role="img" aria-label="a line of '+esc(sg.title)+'">'+h+'</svg>'}
+const lvMin=sg=>sg.bars.some(b=>b.includes('A'))?0:sg.bars.some(b=>b.includes('G'))?1:sg.bars.some(b=>b.includes('F'))?2:3;
+/* a line of a song on the staff. o.names, o.fingers, o.words, o.hi, o.low draws the left hand's staff below */
+function songStaff(sg,a,b,o={}){const bars=b-a,X0=104,BW=(990-X0)/bars,U=(BW-26)/4,top=o.fingers?44:22,y=p=>top+80-p*10,P={C:-2,D:-1,E:0,F:1,G:2,A:3},LP={C:3,G:0},yl=p=>y(0)+(o.names||o.words?126:92)+80-p*10,ink=on=>on?'var(--lead)':'var(--ink)';let h='',k=0;
+  const T=(x,yy,t,sz,c,w=700)=>'<text x="'+x+'" y="'+yy+'" text-anchor="middle" style="font:'+w+' '+sz+'px Andika,sans-serif;fill:'+c+'">'+esc(t)+'</text>',bottom=o.low?yl(0):y(0);
+  const lines=f=>{for(let i=0;i<5;i++)h+='<path d="M8 '+f(i*2)+'H990" stroke="var(--ink)" stroke-width="1.8"/>'};lines(y);if(o.low)lines(yl);
+  h+='<text class="clef" x="14" y="'+(y(2)+29)+'" style="font-family:Noto Music,serif;font-size:88px;fill:var(--ink)">&#119070;</text>';if(o.low)h+='<text class="clef" x="16" y="'+(yl(6)+50)+'" style="font-family:Noto Music,serif;font-size:77px;fill:var(--ink)">&#119074;</text><path d="M8 '+y(8)+'V'+yl(0)+'" stroke="var(--ink)" stroke-width="3"/>';
+  for(let i=1;i<=bars;i++){const x=X0+i*BW-(i===bars?0:4),end=i===bars&&b===sg.bars.length;h+='<path d="M'+(end?x-9:x)+' '+y(8)+'V'+bottom+'" stroke="var(--ink)" stroke-width="2"/>'+(end?'<path d="M'+(x-3)+' '+y(8)+'V'+bottom+'" stroke="var(--ink)" stroke-width="6"/>':'')}
+  const nx=n=>X0+(n.b-a)*BW+22+n.at*U,head=(x,yy,d,c)=>d>=2?'<ellipse cx="'+x+'" cy="'+yy+'" rx="'+(d===4?12:10.5)+'" ry="7.5" transform="rotate(-20 '+x+' '+yy+')" fill="none" stroke="'+c+'" stroke-width="3.4"/>':'<ellipse cx="'+x+'" cy="'+yy+'" rx="11" ry="8" transform="rotate(-20 '+x+' '+yy+')" fill="'+c+'"/>';
+  const N=inBars(sg,a,b);N.forEach((n,i)=>{const x=nx(n);if(!n.l){h+='<path d="M'+(x-5)+' '+(y(6)-2)+'l10 13-9 10 10 13q-10-5-13 4" fill="none" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>';return}
+    const on=k===o.hi,c=ink(on),yy=y(P[n.l]);if(P[n.l]<=-2)h+='<path d="M'+(x-18)+' '+yy+'H'+(x+18)+'" stroke="var(--ink)" stroke-width="1.8"/>';h+=head(x,yy,n.d,c);
+    if(n.d<4)h+='<path d="M'+(x+10)+' '+(yy-3)+'V'+(yy-52)+'" stroke="'+c+'" stroke-width="2.6"/>';
+    /* two half-beat notes share a beam */
+    if(n.d===.5&&n.at%1===0){const m=N[i+1],x2=nx(m),y2=y(P[m.l]);h+='<path d="M'+(x+9)+' '+(yy-50)+'L'+(x2+11)+' '+(y2-50)+'" stroke="var(--ink)" stroke-width="7"/>'}
+    if(o.fingers)h+=T(x,16,SFING[n.l],17,'var(--mute)');if(o.names)h+=T(x,y(0)+50,n.l,n.d===.5?21:25,c);if(o.blank)h+='<path d="M'+(x-(n.d===.5?10:15))+' '+(y(0)+66)+'h'+(n.d===.5?20:30)+'" stroke="var(--ink)" stroke-width="2"/>';if(o.words&&n.w)h+=T(x,y(0)+(o.names?78:52),n.w,n.d===.5?15:19,'var(--ink)',400);k++});
+  if(o.low)for(let bi=a;bi<b;bi++)for(const n of songLow(sg,bi)){const x=X0+(bi-a)*BW+22+n.at*U,yy=yl(LP[n.l]),on=o.lowHi===bi+':'+n.at;h+=head(x,yy,n.d,ink(on));if(n.d<4)h+='<path d="M'+(x+10)+' '+(yy-3)+'V'+(yy-50)+'" stroke="'+ink(on)+'" stroke-width="2.6"/>';if(o.names)h+=T(x,yl(0)+32,n.l,23,ink(on))}
+  const HH=bottom+(o.low?(o.names?42:14):o.names&&o.words?90:o.names?60:o.blank?74:o.words?62:26);
+  return '<svg class="staffline" viewBox="0 0 1000 '+HH+'" style="width:min(100%,960px);height:auto" role="img" aria-label="'+esc(sg.title)+' on the staff">'+h+'</svg>'}
+/* ----- what a child can do with a song now ----- */
+const SSTEPS=[['sing','Sing'],['play','Play'],['read','Read'],['two','Two hands']];
+const songRec=id=>{const k=K();k.songs=k.songs||{};return k.songs[id]||(k.songs[id]={})};
+const allLetters=()=>lettersKnown().length===7;
+/* a step opens when its skills are taught: letters to sing, five fingers to play, reading a tune to read, and two hands on one page */
+function stepOpen(sg,st){const r=songRec(sg.id);
+  const rests=()=>!!(K().lessons['3.5']&&K().lessons['3.5'].rest);if(sg.id==='saints'&&!rests())return false;
+  if(st==='sing')return sg.id==='hcb'?did('2.3'):allLetters()&&(sg.id==='mary'||did('2.7'));
+  if(st==='play')return !!r.sing&&(sg.id==='hcb'||did('2.7'))&&(sg.id!=='twinkle'||did('2.1'));
+  if(st==='read')return !!r.play&&did('4.5');
+  return !!r.read&&did('6.4')}
+const nextStep=sg=>SSTEPS.map(x=>x[0]).find(x=>!songRec(sg.id)[x]);
+/* today's song: the first one with a step that is open and not finished */
+const songToday=()=>{for(const sg of LEARN){const n=nextStep(sg);if(n&&stepOpen(sg,n))return [sg,n]}return null};
+const songDone=(id,st)=>{const r=songRec(id);r[st]=r[st]||today();touch('kids/'+kid)};
+/* play a line for the child, with its picture following */
+async function hearLine(sg,a,b,view,slow=1,low=false){const B=60000/sg.bpm*slow;let k=0;for(const n of inBars(sg,a,b)){const lo=low&&songLow(sg,n.b).find(x=>x.at===n.at);if(lo)note(lo.m,0,lo.d*B/1000*.95,.5);if(n.l){setPic(view(k,n));note(n.m,0,Math.max(.25,n.d*B/1000*.92),.65);k++}else if(view)setPic(view(-1,n));await nap(n.d*B)}setPic(view(-1))}
+/* the child plays a line. Any octave is right. A key lights up only after a wrong one. */
+async function playLine(sg,a,b,view,teach){const N=keysOf(inBars(sg,a,b));let slips=0;hint(()=>false);
+  for(let k=0;k<N.length;k++){setPic(view(k,N[k]));let t=0;while(true){const m=await key1();if(m%12===N[k].m%12)break;t++;slips++;const l=N[k].l;hint(x=>x%12===N[k].m%12);
+      if(teach&&t===1){markMiss(m,true);await fbSay('You played '+keyName(m)+'. The next key is '+l+'. '+WHERE[l]);markMiss(m,false)}else setFb('Keep going. The next key is '+l+'.')}
+    if(t){hint(()=>false);setFb('')}}
+  setPic(view(N.length));return slips}
+const songKb=sg=>kb(48,84);
+/* the names in a line, said in bars so that they are easy to sing */
+const lineNames=(sg,a,b)=>keysOf(inBars(sg,a,b)).map(n=>n.l).join(', ');
+async function songSing(sg){
+  const n=sg.bars.length,v=(a,b,o)=>(k)=>songBlocks(sg,a,b,{...o,hi:k});
+  q(sg.title,box(songBlocks(sg,...sg.phrases[0],{words:1})));await say('Today you will learn a song. It is called '+sg.title+(/[.!?]$/.test(sg.title)?' ':'. ')+sg.why);
+  setPr('Listen to the whole song.');await say('Listen to the whole song. A long block is a long note, and a higher block is a higher note.');
+  for(const [a,b] of sg.phrases)await hearLine(sg,a,b,v(a,b,{names:1,words:1}));
+  for(const [i,[a,b]] of sg.phrases.entries()){setPr('Sing the key names.');setPic(songBlocks(sg,a,b,{names:1}));await say((i?'Here is the next line.':'Here is the first line.')+' Its keys are '+lineNames(sg,a,b)+'. Sing the key names with the piano.');await hearLine(sg,a,b,v(a,b,{names:1}),1.35);
+    if(sg.words){setPr('Sing the words.');await say('Now sing the words with the piano.');await hearLine(sg,a,b,v(a,b,{words:1}),1.1)}
+    else{setPr('Sing it once more.');await say('Now I have covered the names. Sing the key names once more.');await hearLine(sg,a,b,v(a,b,{}),1.2)}}
+  const A=sg.ask;q(A.q,box(sg.phrases.map(([a,b])=>songBlocks(sg,a,b,{names:1})).slice(0,2).join('')),ansBtns(A.o.map(x=>({v:x,t:x}))));await say('Look at the song. '+A.q);
+  let x=await tap();if(x!==A.a)x=await secondTry(null,'That is not quite right. Look along the blocks from left to right, and try again.');markAns(A.a,x===A.a?'right':'show');await fbSay((x===A.a?'That is right. ':'')+A.yes,400);
+  songDone(sg.id,'sing');await say('Now you can sing '+sg.title+'.')}
+async function songPlay(sg){
+  const F=seenIntro('1.5'),P=sg.phrases,first=keysOf(songNotes(sg))[0].l;
+  q(sg.title,box(songBlocks(sg,...P[0],{names:1,fingers:F}))+songKb(sg));centerKb(64);
+  await say('Today you will play '+sg.title+'. '+(F&&seenIntro('2.7')?'Put your right thumb on middle C, and rest one finger on each white key up to G.':F?'Put your right thumb on a C. Put finger two on D, and finger three on E.':'You will need C, D and E. They are around the two black keys.'));
+  if(sg.id==='twinkle')await say('A is the very next white key after G. When the song goes to A, move your little finger to A, and then back to G.');
+  for(const [i,[a,b]] of P.entries()){const same=P.findIndex(([c,d])=>sg.bars.slice(c,d).join()===sg.bars.slice(a,b).join())<i;
+    if(same){await say('The next line is the same as the first line. You know it already.');continue}
+    const l=keysOf(inBars(sg,a,b))[0].l;setPr('Line '+(i+1)+': '+'the names are showing.');setPic(songBlocks(sg,a,b,{names:1,fingers:F}));await say((i?'Here is the next line.':'Here is the first line.')+' Listen, and look at the names.');await hearLine(sg,a,b,k=>songBlocks(sg,a,b,{names:1,fingers:F,hi:k}),1.3);
+    await say('Now you play it. Start on '+l+(F?', with finger '+NUMW[SFING[l]]:'')+'. '+WHERE[l]);await playLine(sg,a,b,k=>songBlocks(sg,a,b,{names:1,fingers:F,hi:k,done:k}),true);
+    setPr('Now the names are covered.');await say('Now I have covered the names. Play the same line again. Start on '+l+'.');const sl=await playLine(sg,a,b,k=>songBlocks(sg,a,b,{hi:k,done:k,words:!!sg.words}),true);await fbSay(sl?'You played the whole line.':'That is right. You played the whole line.',300);setFb('')}
+  setPr('Now play the whole song.');await say('Now play the whole song, from the beginning. Start on '+first+'. Take your time.');
+  let slips=0;startRec(sg.title);try{for(const [a,b] of P)slips+=await playLine(sg,a,b,k=>songBlocks(sg,a,b,{hi:k,done:k,words:!!sg.words}),false)}finally{stopRec()}
+  const ok=slips<=3;if(ok)songDone(sg.id,'play');
+  await fbSay(slips===0?'You played '+sg.title+' with no slips at all.':ok?'You played all of '+sg.title+', with only a slip or two.':'You played to the end of the song. We will practise it again soon, until it feels easy.',400);
+  setPr('Listen to your song.');await say('Now listen to how the whole song sounds in time.');for(const [a,b] of P)await hearLine(sg,a,b,k=>songBlocks(sg,a,b,{names:1,words:1,hi:k}));
+  if(ok&&sg.id==='hcb'&&seenIntro('2.9')){q('The same song on the black keys.',kb(48,84));centerKb(68);const M={E:70,D:68,C:66};nameKeys(false,m=>[66,68,70].includes(m));await say('Here is a surprise. You can play the same song on the three black keys. Use A sharp, G sharp and F sharp instead of E, D and C.');
+    for(const n of keysOf(inBars(sg,0,2))){const t=M[n.l],w=BK[t%12][0];setPr('Play '+short(w)+'.');while(true){const m=await key1();if(m%12===t%12){hint(()=>false);break}hint(x=>x===t);setFb('The next key is '+short(w)+'.')}setFb('')}noKeys();await fbSay('That is right. It is the same tune on different keys.',300)}}
+async function songRead(sg){
+  const P=sg.phrases,has=x=>sg.bars.some(b=>b.split(' ').some(t=>t.slice(1)===x)),st=(a,b,o)=>k=>songStaff(sg,a,b,{...o,hi:k});
+  q(sg.title,box(songStaff(sg,...P[0],{names:1}))+songKb(sg));centerKb(64);await say('You can play '+sg.title+' already. Today you will read it from the staff.');
+  if(has('h'))await say('Two notes that are joined together share one beat. Their rhythm word is '+RW().two+'.');
+  if(has('4'))await say('A hollow note with no stem is a whole note. It lasts for four beats.');
+  if(sg.bars.some(b=>b.includes('R')))await say('This song has rests. A rest is a beat with no sound, so wait for one beat.');
+  for(const [i,[a,b]] of P.entries()){const same=P.findIndex(([c,d])=>sg.bars.slice(c,d).join()===sg.bars.slice(a,b).join())<i;if(same)continue;
+    setPr('Read the notes and their names.');await say((i?'Here is the next line.':'Here is the first line.')+' Follow the notes, and say their names.');await hearLine(sg,a,b,st(a,b,{names:1}),1.35);
+    setPr('Now the names are covered.');await say('Now I have covered the names. Read each note, and play it.');await playLine(sg,a,b,st(a,b,{}),true);await fbSay('Well done. You read the whole line.',300);setFb('')}
+  setPr('Now read the whole song.');await say('Now read the whole song, from the beginning.');let slips=0;startRec(sg.title);try{for(const [a,b] of P)slips+=await playLine(sg,a,b,st(a,b,{}),false)}finally{stopRec()}
+  const ok=slips<=3;if(ok)songDone(sg.id,'read');await fbSay(slips===0?'You read '+sg.title+' with no slips at all.':ok?'You read all of '+sg.title+', with only a slip or two.':'You read to the end of the song. We will practise it again soon, until it feels easy.',400)}
+/* both hands: the low note goes down with the tune note above it, or first when the tune has a rest */
+async function playTwo(sg,a,b,o){let slips=0,k=0;for(const n of inBars(sg,a,b)){const lo=songLow(sg,n.b).find(x=>x.at===n.at),want=[];if(lo)want.push(lo.m);if(n.l)want.push(n.m);if(!want.length)continue;
+    const kk=n.l?k:-1;setPic(songStaff(sg,a,b,{...o,low:1,hi:kk,lowHi:lo?n.b+':'+n.at:''}));const need=new Set(want);let t=0;while(need.size){const m=await key1();if(need.has(m)){need.delete(m);continue}if(want.includes(m))continue;t++;slips++;hint(x=>need.has(x));setFb('Keep going. '+(lo&&need.has(lo.m)?'The low note is '+lo.l+'.':'The next key is '+n.l+'.'))}
+    if(t){hint(()=>false);setFb('')}if(n.l)k++}return slips}
+async function songTwo(sg){
+  const P=sg.phrases;q(sg.title,box(songStaff(sg,...P[0],{low:1,names:1}))+kb(36,72));centerKb(54);const G=sg.low.some(x=>x.includes('G'));
+  await say('Today you will play '+sg.title+' with two hands. Your left hand adds low notes under the tune. '+(G?'The low notes are bass C and bottom-line G.':'The low note is bass C.'));
+  hint(x=>x===48||(G&&x===43));await say('Put your left little finger on bottom-line G, and your left pointing finger on bass C. I have lit both keys.');hint(()=>false);
+  /* starting both hands together is an extra lesson, so a child who has not had it gets a short showing here first */
+  if(!seenIntro('6.6')&&!K().lined){setPr('Lined up means together.');setPic(songStaff(sg,0,1,{low:1,names:1,hi:sg.bars[0][0]==='R'?-1:0,lowHi:'0:0'}));const m0=keysOf(songNotes(sg))[0],pair=[48,m0.m];
+    await say('You can already play one hand after the other. In this song, both hands sometimes start together. When two notes are lined up, one above the other, play them at the same moment. Listen to the two notes together.');hint(x=>pair.includes(x));chord(pair,0,1.4);await nap(1700);
+    await say('Now you play both notes at the same moment.');while(true){const a=await key1(),t0=performance.now();if(!pair.includes(a)){setFb('Play the two lit keys together.');continue}const c=await key1();if(pair.includes(c)&&c!==a&&performance.now()-t0<(real()?400:3000))break;setFb('Play the two lit keys together.')}
+    hint(()=>false);await fbSay('That is right. The two notes sounded together.',300);setFb('');K().lined=today();touch('kids/'+kid)}
+  for(const [i,[a,b]] of P.entries()){const same=P.findIndex(([c,d])=>sg.bars.slice(c,d).join()===sg.bars.slice(a,b).join())<i;if(same)continue;
+    setPr('Listen to both hands.');await say((i?'Here is the next line.':'Here is the first line.')+' Listen to both hands.');await hearLine(sg,a,b,(k,n)=>songStaff(sg,a,b,{low:1,names:1,hi:k,lowHi:n?n.b+':'+n.at:''}),1.35,true);
+    setPr('Now you play it.');await say('Now you play it. When two notes are lined up, play them together.');await playTwo(sg,a,b,{names:1});
+    setPr('Now the names are covered.');await say('Now I have covered the names. Play the same line again.');await playTwo(sg,a,b,{});await fbSay('Well done. You played the whole line with two hands.',300);setFb('')}
+  setPr('Now play the whole song.');await say('Now play the whole song with two hands.');let slips=0;startRec(sg.title+', two hands');try{for(const [a,b] of P)slips+=await playTwo(sg,a,b,{})}finally{stopRec()}
+  const ok=slips<=4;if(ok)songDone(sg.id,'two');await fbSay(ok?'You played '+sg.title+' with two hands. You have learned the whole song.':'You played to the end of the song. We will practise it again soon, until it feels easy.',400)}
+const SONGRUN={sing:songSing,play:songPlay,read:songRead,two:songTwo};
+/* the page of songs: each song shows its four steps, and says what opens the next one */
+async function songPage(){while(true){
+  const tick=(sg,id)=>{const d=songRec(sg.id)[id],o=stepOpen(sg,id);return {d,o}};
+  main.innerHTML='<div class="scr"><h1>Songs to learn</h1><div class="songlist">'+LEARN.map((sg,i)=>'<div class="songrow"><b>'+(i+1)+'. '+esc(sg.title)+'</b><div class="pickrow" style="width:auto;justify-content:flex-start">'+SSTEPS.map(([id,t])=>{const {d,o}=tick(sg,id);return '<button data-v="'+(d||o?sg.id+':'+id:'')+'"'+(d||o?'':' disabled')+' class="'+(d?'on':'')+'">'+(d?'✓ ':'')+t+'</button>'}).join('')+'</div></div>').join('')+'</div><button class="big" data-v="end">Done</button></div>';
+  const t=songToday();say(t?'These are your songs. The next one to practise is '+t[0].title+'.':LEARN.some(x=>songRec(x.id).sing)?'These are your songs. Choose one that you know, and play it again.':'These are your songs. The first one opens when you know C, D and E.').catch(()=>{});
+  const v=await tap();hush();if(v==='end')return;if(!v)continue;const [id,st]=v.split(':'),sg=LEARN.find(x=>x.id===id);await SONGRUN[st](sg)}}
 /* ---------- duets: the child plays the tune, the app plays a chord under it and waits ---------- */
 const DUO={0:[48,52,55],1:[47,50,55],2:[48,52,55],3:[48,53,57],4:[48,52,55]};
 async function duet(){
@@ -2766,6 +2920,26 @@ function saveRecs(id,list){try{localStorage.setItem(recKey(id),JSON.stringify(li
 async function loadRecs(id){if(!db)return recs(id);try{const x=await db.doc('kids/rec-'+id).get();if(!x.exists)return recs(id);const seen=new Set(),all=[...recs(id),...JSON.parse(x.data().list||'[]')].filter(r=>!seen.has(r.at)&&seen.add(r.at)).sort((a,b)=>b.at-a.at).slice(0,12);try{localStorage.setItem(recKey(id),JSON.stringify(all))}catch(e){}return all}catch(e){return recs(id)}}
 async function playRec(r){let t=0;for(const [at,m,v,d] of r.ev){if(at>t){await nap(Math.min(4000,at-t));t=at}note(m,0,Math.min(6,Math.max(.12,(d||400)/1000)),Math.max(.05,Math.min(1,(v-30)/80)))}}
 function recCard(pk,list){return '<h2>Recordings</h2><p class="small">The last 12 pieces '+esc(nameOf(pk))+' played: tunes, duets and free play. These replay the keys that were pressed, not the room.</p>'+(list.length?list.map((r,i)=>'<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>'+esc(r.title)+'<br><span class="small">'+esc(new Date(r.at).toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))+'</span></span><button class="again" type="button" data-rec="'+i+'">Play</button></div>').join('')+'<div class="row" style="margin-top:8px"><button class="again" type="button" data-rec="stop">Stop</button></div>':'<p>Nothing recorded yet.</p>')}
+
+/* the parent's view of the songs, with the sheets to print */
+const songCard=pk=>{const r=store.kids[pk].songs||{};return '<div class="card"><h2>Songs to learn</h2><p class="small">Each song has four steps: sing it, play it, read it, and play it with two hands.</p>'+LEARN.map(g=>'<p style="margin:4px 0"><b>'+esc(g.title)+':</b> '+(SSTEPS.filter(x=>(r[g.id]||{})[x[0]]).map(x=>x[1].toLowerCase()).join(', ')||'not started')+'</p>').join('')+(/^https?:$/.test(location.protocol)&&!tts?'<p><a href="song-sheets.pdf" target="_blank" rel="noopener">Print the song sheets (PDF)</a></p>':'')+'</div>'};
+/* ---------- backup: both children's progress, their recordings and the settings, in one file ---------- */
+const BKEY='little-ears:backup';
+const backupData=()=>({kind:'little-ears-backup',v:1,at:Date.now(),fam:JSON.parse(JSON.stringify(store.fam)),kids:JSON.parse(JSON.stringify(store.kids)),recs:Object.fromEntries(['k1','k2'].map(k=>[k,recs(k)]))});
+const backupFile=()=>new File([JSON.stringify(backupData())],'little-ears-backup-'+today()+'.json',{type:'application/json'});
+function markBackup(){try{localStorage.setItem(BKEY,String(Date.now()))}catch(e){}}
+const lastBackup=()=>{try{return +localStorage.getItem(BKEY)||0}catch(e){return 0}};
+function saveBackup(){const f=backupFile(),u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},4000);markBackup();return f.name}
+/* checks the whole file before anything is changed */
+function readBackup(text){let b;try{b=JSON.parse(text)}catch(e){throw new Error('This file is not a Little Ears backup.')}
+  if(!b||b.kind!=='little-ears-backup'||!b.fam||!Array.isArray(b.fam.children)||b.fam.children.length!==2||!b.kids||!b.kids.k1||!b.kids.k2||typeof b.kids.k1.lessons!=='object'||typeof b.kids.k2.lessons!=='object')throw new Error('This file is not a Little Ears backup.');return b}
+function useBackup(b){store.fam=Object.assign(store.fam,b.fam);for(const k of ['k1','k2']){store.kids[k]=loadKid(k,b.kids[k]);if(b.recs&&Array.isArray(b.recs[k]))saveRecs(k,b.recs[k]);touch('kids/'+k)}touch('app/family')}
+const doneCount=k=>Object.values(k.lessons||{}).filter(x=>x&&((x.d8||[]).length||x.mastered)).length;
+const backupCard=()=>{const t=lastBackup(),days=t?Math.floor((Date.now()-t)/864e5):null;return '<div class="card" id="bk"><h2>Backup</h2><p>'+(t?'The last backup from this device was '+(days===0?'today':days===1?'yesterday':days+' days ago')+'.':'There is no backup from this device yet.')+' The children’s progress is saved only on this device'+(db?' and in this Claude page':'')+'. If the browser’s data is cleared, or you change tablets, you will need a backup.</p><div class="row"><button class="big" type="button" data-act="bksave" style="font-size:18px;padding:12px 24px;min-height:48px">Save a backup</button>'+(navigator.canShare&&navigator.share?'<button class="again" type="button" data-act="bkshare">Send it to Drive or email</button>':'')+'<label class="again" style="cursor:pointer;display:inline-flex;align-items:center">Restore a backup<input type="file" id="bkfile" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div><p class="small" id="bkmsg" role="status"></p></div>'};
+/* the parent chooses a file, sees what is in it, and only then replaces what is on this device */
+function wireRestore(after){const f=$('#bkfile'),m=$('#bkmsg');if(!f)return;f.onchange=async()=>{const x=f.files[0];f.value='';if(!x)return;let b;try{b=readBackup(await x.text())}catch(e){m.textContent=e.message;return}
+  m.innerHTML='This backup is from '+esc(new Date(b.at).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}))+'. '+b.fam.children.map(c=>esc(c.name||'A child')+' has passed '+doneCount(b.kids[c.id]||{})+' lessons').join(', and ')+'. Restoring it replaces the progress of both children on this device.<br><button class="again" type="button" id="bkgo" style="margin-top:8px">Restore this backup</button>';
+  $('#bkgo').onclick=()=>{useBackup(b);markBackup();after()}}}
 /* ---------- daily lesson ---------- */
 function dayRec(){const D=K().days,d=today();return D[d]||(D[d]={l:0,m:0,c:0})}
 function pickLesson(ids){const open=ids.filter(i=>!(K().lessons[i]&&K().lessons[i].mastered)),pool=open.length?open:ids;const n=Object.values(K().days).filter(x=>x.l).length;return pool[n%pool.length]}
@@ -2849,7 +3023,8 @@ async function lesson(){
   if(!fresh){
   const wasE=did(ear);await partCard(4,L[ear].name,qLine(ear),ear);const rE=await round(ear);await checkDone(ear,wasE,rE);
   const nDays=Object.values(K().days).filter(x=>x.l).length,duoOk=did('4.5'),songDay=nDays%(duoOk?3:2)===0;
-  if(duoOk&&nDays%3===2){await partCard(5,'Play a duet','You will play a tune, and I will play the chords.');await duet()}else if(songDay&&SONGS.some(songOk)){await partCard(5,'Song time','You will hear a little piece of a song you know.');await songTime()}else{
+  const learn=songToday(),LN={sing:'Learn a song',play:'Play a song',read:'Read a song',two:'A song with two hands'};
+  if(learn&&nDays%2===0){await partCard(5,LN[learn[1]],'The song is '+learn[0].title+'.');await SONGRUN[learn[1]](learn[0])}else if(duoOk&&nDays%3===2){await partCard(5,'Play a duet','You will play a tune, and I will play the chords.');await duet()}else if(songDay&&SONGS.some(songOk)){await partCard(5,'Song time','You will hear a little piece of a song you know.');await songTime()}else{
   const own=lettersKnown().length===7?'C, D, E, F and G':'C, D and E';
   await partCard(5,'Your own tune','You will make up a tune with the keys you know.');
   q('Make your own tune.','<div class="bar"><i id="pb"></i></div>'+kb(48,84),'<button class="again" data-v="end">Finish</button>');centerKb(66);let t0=null,t1=null;const tuneKey=m=>{const pc=m%12;return !BLACK.has(pc)?keyName(m):!seenIntro('2.9')?'a black key':BK[pc].slice(0,did('4.6')?2:1).map(short).join(' or ')};listener=m=>{if(t0===null)t0=m;t1=m;setPr(tuneKey(m).replace(/^a (.*)/,'This is a $1.'))};say('Now make up your own tune. Use the keys that you know, such as '+own+'. Start on C, the home note, and finish on C too, so that your tune feels finished. The screen will show the name of each key that you play.').catch(()=>{});
@@ -2920,7 +3095,7 @@ function showChild(){
    '<button class="choice" data-go="lesson"><div class="art">'+art1+'</div><div class="tx"><div class="t1">Today’s lesson</div><div class="t2">'+(d.l?'Done today. You can play it again.':'Ten minutes. Stage '+(K().stage||1)+': '+STAGES[K().stage||1].name.toLowerCase()+'.')+'</div></div></button>'+
    '<button class="choice" data-go="chords"><div class="art">'+art2+'</div><div class="tx"><div class="t1">Name the chord</div><div class="t2">Two minutes. '+(left?(left===1?'One more today.':left===2?'Two more today.':'Three times today.'):'Enough for today. One more is fine.')+'</div></div></button>'+
    ((drillSet().length>=3&&seenIntro('2.3'))||seeSet().length>=2?'<button class="choice" data-go="keydrill"><div class="art">'+art3+'</div><div class="tx"><div class="t1">Look and name</div><div class="t2">Two minutes. '+(d.k?'Done today. One more is fine.':'Once today.')+'</div></div></button>':'')+
-   '</div><div class="row" style="margin-top:8px;justify-content:center"><button class="again" data-go="mirror">What did I play?</button><button class="again" data-go="lookup">Keys, scales and chords</button>'+(testDue()?'<button class="again" data-go="keytest">Key test</button>':'')+'</div></div>';
+   '</div><div class="row" style="margin-top:8px;justify-content:center"><button class="again" data-go="mirror">What did I play?</button><button class="again" data-go="lookup">Keys, scales and chords</button>'+(did('2.3')?'<button class="again" data-go="songs">Songs to learn</button>':'')+''+(testDue()?'<button class="again" data-go="keytest">Key test</button>':'')+'</div></div>';
 }
 function showSetup(){
   view='setup';
@@ -2930,6 +3105,7 @@ function showSetup(){
    '<label>Keys on the keyboard<select id="nk"><option value="88">88</option><option value="76">76</option><option value="61">61</option><option value="49">49</option></select></label>'+
    '<button class="big" type="submit">Start</button></form></div>';
   $('#nk').value=String(store.fam.keys);
+  main.insertAdjacentHTML('beforeend','<div class="scr"><p class="sub">Do you have a backup from another tablet? <label style="text-decoration:underline;cursor:pointer">Restore a backup<input type="file" id="bkfile" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></p><p class="small" id="bkmsg" role="status"></p></div>');wireRestore(showKids);
 }
 function lessonStatus(id,k){
   const st=k.lessons[id];if(!st)return['Not started',''];
@@ -2963,6 +3139,7 @@ function showParents(pk){
    '<div class="card"><h2>Song check</h2><p class="small">Short pieces of songs the children know, written out note by note. Play each one. Only songs you mark as right are used in Song time. Happy Birthday is always on.</p>'+SONGS.map(g=>'<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>'+esc(g.title)+(g.src?'<br><span class="small">From: '+esc(g.src)+'</span>':'')+(g.sure?'':' <span class="small">('+songMark(g)+')</span>')+'</span><span class="row" style="gap:6px"><button class="again" type="button" data-song="'+g.id+'">Play</button>'+(g.sure?'':'<button class="again" type="button" data-songok="'+g.id+'">Sounds right</button><button class="again" type="button" data-songno="'+g.id+'">Not right</button>')+'</span></div>').join('')+'<div class="row" style="margin-top:8px"><button class="again" data-try="song">Try Song time</button></div></div>'+
    '<div class="card">'+keyCard(k,nm)+'</div>'+
    '<div class="card" id="recs">'+recCard(pk,recs(pk))+'</div>'+
+   backupCard()+songCard(pk)+
    '<div class="card"><h2>Settings</h2><form class="set" id="sets">'+store.fam.children.map((c,i)=>'<label>Child '+(i+1)+'<input id="sn'+i+'" maxlength="20" value="'+esc(c.name)+'"></label>').join('')+
    '<label>Keys on the keyboard<select id="sk"><option value="88">88</option><option value="76">76</option><option value="61">61</option><option value="49">49</option></select></label>'+
    '<label>Sound for lessons<select id="sv"><option value="keyboard">The keyboard’s own piano, when connected</option><option value="tablet">The tablet</option></select></label>'+
@@ -2980,6 +3157,9 @@ function showParents(pk){
   $('#sk').value=String(store.fam.keys);$('#sv').value=viaPref();$('#ss').value=store.fam.speak?'1':'0';$('#sr').value=store.fam.rw||'tadi';
   acts.tpiano=()=>{audio();chord([60,64,67],0,1.5);$('#tmsg').textContent=(viaKeys()?'The C chord was sent to '+midiName+', so you should hear it from the piano.':'The C chord was played by this tablet.')+(midiState==='connected'?' The piano has sent '+midiSeen+' messages to this page.'+(midiSeen?'':' Press a key on the piano, and test again.'):'')};
   acts.tvoice=()=>{hush();$('#tmsg').textContent='The voice always comes from the tablet’s sound. With the cable in, Android may send it to the piano’s speakers.';return speakNow('Hello. This is my voice. Let’s play the piano together.')};
+  wireRestore(()=>{showParents(pk);$('#bkmsg').textContent='The backup is restored.'});
+  acts.bksave=()=>{const n=saveBackup();$('#bkmsg').textContent='The backup is saved in your downloads as '+n+'. Keep a copy somewhere safe, such as your cloud drive.'};
+  acts.bkshare=async()=>{const f=backupFile();try{if(!navigator.canShare({files:[f]}))throw 0;await navigator.share({files:[f],title:'Little Ears backup'});markBackup();$('#bkmsg').textContent='The backup was sent.'}catch(e){if(e&&e.name==='AbortError')return;const n=saveBackup();$('#bkmsg').textContent='This browser can’t send files, so the backup is saved in your downloads as '+n+'.'}};
   acts.reset=()=>{const r=$('#rs');if(r.dataset.c){store.kids[pk]=newKid(pk);saveRecs(pk,[]);touch('kids/'+pk);showParents(pk)}else{r.dataset.c=1;r.textContent='Press reset again to clear all of '+nm+'’s progress. This cannot be undone.'}};
   acts.nextstage=()=>{const r=$('#ns');if(allM||r.dataset.c){k.stage=stg+1;touch('kids/'+pk);showParents(pk)}else{r.dataset.c=1;r.textContent='Not every lesson is mastered yet. Press again to open Stage '+(stg+1)+' anyway.'}};
   showParents.pk=pk;showParents.from=pk;
@@ -2997,6 +3177,7 @@ async function go(where){
     if(where==='keytest'){view='play';await keyTest()}
     if(where==='voice'){const back=showParents.from;view='play';$('#who').textContent='Little Ears';await voicePage();return back?showParents(back):showKids()}
     if(where==='lookup'){view='play';await lookUp();return showChild()}
+    if(where==='songs'){view='play';await songPage();return showChild()}
     if(where==='mirror'){view='play';await mirror();return showChild()}
   }catch(e){if(e!=='abort'){console.error(e);showChild()}}
 }
@@ -3030,6 +3211,7 @@ try{if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.
 initMidi();syncDb();
 try{window.speechSynthesis&&speechSynthesis.getVoices()}catch(e){}
 loadRec().catch(()=>{});
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
 (async()=>{try{const c=window.claude;if(c&&c.use)tts=await c.use('tts')}catch(e){tts=null}})();
 }
 </script>
