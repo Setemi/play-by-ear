@@ -223,7 +223,7 @@ function synth(m,delay,dur,vel){
   ns.buffer=nb;bp.type='bandpass';bp.frequency.value=Math.min(6000,f*4);bp.Q.value=1.2;ng.gain.value=.05*vel;
   ns.connect(bp);bp.connect(ng);ng.connect(out);ns.start(t);
 }
-let midiOut=null,midiIn=0,midiState='none',midiName='',midiSeen=0;
+let midiAcc=null,midiOut=null,midiIn=0,midiState='none',midiName='',midiSeen=0;
 const sounding=new Map(),dueT=new Set();
 const later=(f,ms)=>{const t=setTimeout(()=>{dueT.delete(t);f()},ms);dueT.add(t)};
 function offKey(m){const n=(sounding.get(m)||1)-1;if(n>0){sounding.set(m,n);return}sounding.delete(m);try{midiOut&&midiOut.send([0x80,m,0])}catch(e){}}
@@ -403,16 +403,17 @@ document.addEventListener('pointerdown',e=>{const k=e.target.closest('[data-m]')
 /* when the cable goes in or out, Android moves the sound to another speaker. The old sound engine stays silent, so a new one is made for the next sound */
 const wakeSound=(moved)=>{try{if(!ac)return;if(moved===true){const old=ac;ac=null;master=null;setTimeout(()=>old.close().catch(()=>{}),50)}else if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}};
 try{navigator.mediaDevices&&navigator.mediaDevices.addEventListener('devicechange',()=>wakeSound(true))}catch(e){}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeSound()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){wakeSound();if(midiAcc)initMidi()}});
 async function initMidi(){
   if(!navigator.requestMIDIAccess){midiState='unsupported';status();return}
   try{
     const acc=await navigator.requestMIDIAccess();
-    const bind=()=>{midiIn=0;held.clear();pedal=false;acc.inputs.forEach(i=>{if(i.state==='disconnected'||/through/i.test(i.name||''))return;midiIn++;midiName=i.name||'a keyboard';try{i.open&&i.open()}catch(e){}i.onmidimessage=e=>{if(!e.data||!e.data.length)return;midiSeen++;const[s,d1,d2]=e.data,c=s&0xf0;if(c===0x90&&d2>0){held.add(d1);keyDown(d1,'midi',d2)}else if(c===0x80||(c===0x90&&d2===0)){held.delete(d1);keyUp(d1);if(heldFn)heldFn()}else if(c===0xb0&&d1===64){const on=d2>=64;if(on!==pedal){pedal=on;pedalLog.push([performance.now(),on]);if(pedalLog.length>60)pedalLog.shift()}}}});midiOut=null;acc.outputs.forEach(o=>{if(!midiOut&&o.state!=='disconnected'&&!/through/i.test(o.name||''))midiOut=o});midiState=midiIn?'connected':'ready';status()};
+    if(midiAcc&&midiAcc!==acc){midiAcc.onstatechange=null;midiAcc.inputs.forEach(i=>{i.onmidimessage=null})}midiAcc=acc;
+    const bind=()=>{midiIn=0;held.clear();pedal=false;acc.inputs.forEach(i=>{if(i.state==='disconnected'||/through/i.test(i.name||''))return;midiIn++;midiName=i.name||'a keyboard';try{const o=i.open&&i.open();if(o&&o.catch)o.catch(()=>{midiState='busy';status()})}catch(e){}i.onmidimessage=e=>{if(!e.data||!e.data.length)return;midiSeen++;const[s,d1,d2]=e.data,c=s&0xf0;if(c===0x90&&d2>0){held.add(d1);keyDown(d1,'midi',d2)}else if(c===0x80||(c===0x90&&d2===0)){held.delete(d1);keyUp(d1);if(heldFn)heldFn()}else if(c===0xb0&&d1===64){const on=d2>=64;if(on!==pedal){pedal=on;pedalLog.push([performance.now(),on]);if(pedalLog.length>60)pedalLog.shift()}}}});midiOut=null;acc.outputs.forEach(o=>{if(!midiOut&&o.state!=='disconnected'&&!/through/i.test(o.name||''))midiOut=o});midiState=midiIn?'connected':'ready';status()};
     acc.onstatechange=()=>{const was=midiIn;bind();wakeSound(was!==midiIn)};bind();
   }catch(e){midiState='blocked';status()}
 }
-function status(){const p=$('#kbd');p.classList.toggle('on',midiState==='connected');p.querySelector('span').textContent=midiState==='connected'?'Keyboard connected':'On-screen keys'}
+function status(){const p=$('#kbd');p.classList.toggle('on',midiState==='connected');p.querySelector('span').textContent=midiState==='connected'?'Keyboard connected':midiState==='busy'?'Piano is busy: tap to try again':'On-screen keys'}
 
 /* ---------- drawings ---------- */
 const SOL={C:60,D:62,E:64,F:65,G:67,A:69,B:71,hC:72};
@@ -2815,8 +2816,9 @@ async function mirror(){
     else{big(L.map(short).join(' '));mx('You are playing '+listAnd(L.map(short))+' together.')}
     return voice};
   /* notes that go down together are one chord: wait a moment before the voice speaks, and never talk over the playing */
-  const now=()=>{const h=heldList();if(!h.length)return;shown=h;const v=paint();clearTimeout(t);hush();if(talk&&v)t=setTimeout(()=>say(v).catch(()=>{}),650)};
-  listener=m=>{if(!held.has(m))shown=[m];clearTimeout(settle);settle=setTimeout(now,45)};heldFn=()=>{clearTimeout(settle);settle=setTimeout(()=>{const h=heldList();if(h.length>shown.length)now()},45)};
+  let fresh=[];/* a quick tap can be up again before the page looks, so the keys that just went down count too */
+  const now=()=>{const h=[...new Set([...heldList(),...fresh])].sort((a,b)=>a-b);fresh=[];if(!h.length)return;shown=h;const v=paint();clearTimeout(t);hush();if(talk&&v)t=setTimeout(()=>say(v).catch(()=>{}),650)};
+  listener=m=>{fresh.push(m);clearTimeout(settle);settle=setTimeout(now,45)};heldFn=()=>{clearTimeout(settle);settle=setTimeout(()=>{const h=heldList();if(fresh.length||h.length>shown.length)now()},45)};
   try{await tap()}finally{clearTimeout(t);clearTimeout(settle);listener=null;heldFn=null;hush()}
 }
 /* part one grows with the child: first only lights to follow, then the note C, then tunes with the key names */
@@ -2988,7 +2990,7 @@ async function go(where){
   try{
     if(where==='kids')return showKids();
     if(where==='child')return showChild();
-    if(where==='kbd'){if(midiState!=='connected')initMidi();return}
+    if(where==='kbd'){const p=$('#kbd').querySelector('span');p.textContent='Looking for the piano…';await initMidi();return}
     audio();abortAll();
     if(where==='lesson'){view='play';await lesson()}
     if(where==='chords'){view='play';await chords()}
