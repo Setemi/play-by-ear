@@ -397,7 +397,7 @@ let autoName=false;
 function hint(pred){const on=[];main.querySelectorAll('.kb [data-m]').forEach(k=>{const m=+k.dataset.m,y=!!pred(m);k.classList.toggle('hint',y);if(y)on.push([k,m])});
   if(!autoName)return;main.querySelectorAll('.nm').forEach(x=>x.remove());
   /* G sharp belongs to E major, and A flat to F minor */
-  const e=on.some(x=>x[1]%12===4);on.forEach(([k,m])=>k.insertAdjacentHTML('beforeend','<i class="nm" style="font-style:normal">'+(m%12===8&&e?'G♯':short(NOTE_NAME(m)))+'</i>'))}
+  const e=on.some(x=>x[1]%12===4);on.forEach(([k,m])=>k.insertAdjacentHTML('beforeend','<i class="nm" style="font-style:normal">'+(m%12===8&&e?'G♯':short(NOTE_NAME(m)))+'</i>'));if(colourMode()!=='blocks')paintColours(on.map(x=>x[1]))}
 function lightKey(m,ms=600){main.querySelectorAll('.kb [data-m="'+m+'"]').forEach(k=>{k.classList.add('on');setTimeout(()=>k.classList.remove('on'),ms)})}
 function ladder(ms){
   const W=420,H=200,lo=55,hi=74,y=m=>176-(Math.min(hi,Math.max(lo,m))-lo)/(hi-lo)*150,x=i=>ms.length<2?W/2+20:150+i*(160/(ms.length-1));
@@ -2655,7 +2655,7 @@ const WHY={'1.1':'This lesson helps your ears tell notes apart.','1.2':'You know
 '6.1':'Many songs use these chords.','6.2':'This lesson helps you hear the chords inside a song.','6.3':'Some songs rest on A, and they sound darker.','6.4':'Pianists use both hands, one after the other and together.','6.5':'Now you can play music with a darker home.','6.6':'Now both hands can start together.','6.7':'The pedal lets notes ring after you let go.','6.8':'When two chords keep going, you can play under a song.'};
 /* ---------- the path: a picture of the lessons, in order ---------- */
 for(const id of ['5.1','5.2','5.3','5.4','5.5','6.1','6.2','6.3','6.4','6.5','6.6','6.8']){const D=L[id];for(const part of ['intro','together']){const f=D[part];if(f)D[part]=async function(...a){autoName=true;try{return await f.apply(this,a)}finally{autoName=false}}}
-  const ask=D.q;D.q=async function(...a){autoName=false;hint(()=>false);main.querySelectorAll('.nm').forEach(x=>x.remove());return ask.apply(this,a)}}
+  const ask=D.q;D.q=async function(...a){autoName=false;hint(()=>false);paintColours([]);main.querySelectorAll('.nm').forEach(x=>x.remove());return ask.apply(this,a)}}
 COURSE.forEach((c,i)=>{const ids=[...c.steps.flat(),...(c.extra||[])];STAGES[i+1]={name:c.name,phases:c.steps,listen:c.listen,ear:ids.filter(x=>L[x].strand==='Ear'),kr:ids.filter(x=>L[x].strand!=='Ear')}});
 const pathOf=n=>{const S=STAGES[n],a=S.phases.flat();return [...a,...[...S.ear,...S.kr].filter(i=>!a.includes(i)&&(ready(i)||did(i)))]};
 const PICON={Ear:'<path d="M-6 6q-3-17 7-18 9 0 8 9-1 5-5 7-4 2-3 6 0 4-4 4" fill="none" stroke-width="3" stroke-linecap="round"/>',Keys:'<path d="M-12-9h24v19h-24zM-4-9v19M4-9v19" fill="none" stroke-width="2.6"/>',Reading:'<path d="M-13-6h26M-13 1h26M-13 8h26" fill="none" stroke-width="2.4"/><ellipse cx="2" cy="1" rx="5" ry="4" stroke="none" class="f"/>'};
@@ -2981,32 +2981,64 @@ function nameChord(ms){const pcs=[...new Set(ms.map(m=>m%12))];if(pcs.length<3)r
   const minorish=/minor|dim/.test(c.q)&&c.q!=='major seven',root=BLACK.has(c.r)?((minorish?[3,10]:FLATROOT.major).includes(c.r)?BK[c.r].find(x=>/flat/.test(x)):BK[c.r].find(x=>/sharp/.test(x))):letterOf(c.r);
   const AL='CDEFGAB',step={0:0,2:1,3:2,4:2,5:3,6:4,7:4,8:4,9:6,10:6,11:6},names={};
   for(const v of c.iv){const l=AL[(AL.indexOf(root[0])+step[v])%7],pc=(c.r+v)%12,d=((pc-LPC[l])%12+18)%12-6;names[pc]=d===0?l:d===1?l+' sharp':d===-1?l+' flat':BLACK.has(pc)?BK[pc][0]:letterOf(pc)}
-  const order=c.iv.map(v=>names[(c.r+v)%12]),pos=c.iv.indexOf((low-c.r+12)%12);return {name:root+' '+c.q,names,order,pos}}
+  const order=c.iv.map(v=>names[(c.r+v)%12]),pos=c.iv.indexOf((low-c.r+12)%12);return {r:c.r,q:c.q,name:root+' '+c.q,names,order,pos}}
 const oneName=m=>{const pc=m%12;return BLACK.has(pc)?BK[pc][0]:letterOf(pc)};
+/* ---------- colours on the keys: each choice opens after its idea is taught, and is kept for each child ---------- */
+const CMODES=[['off','Off',()=>true],['kind','Major or minor',()=>did('5.2')],['blocks','Scale blocks',()=>did('4.8')],['parts','Chord parts',()=>did('5.7')]];
+const colourMode=()=>{const m=K()&&K().colours||'off',x=CMODES.find(c=>c[0]===m);return x&&x[2]()?m:'off'};
+const CC={amber:['#f2b552','#16181d'],teal:['#0d8578','#fff'],sky:['#5bb8ea','#16181d'],violet:['#6b4fc8','#fff'],coral:['#cf5a33','#fff'],blue:['#1d5a86','#fff'],yellow:['#f6cf1f','#16181d']};
+const colourScale=()=>SCALES[Math.min(K().ckey||0,(lst('4.8').lvl||1)-1)]||SCALES[0];
+/* the colour of each key that is down, or nothing */
+function keyColours(ms){const mode=colourMode(),out=new Map();if(mode==='off'||!ms.length)return out;const c=nameChord(ms);
+  if(mode==='blocks'){const S=colourScale().ms.slice(0,7).map(m=>m%12);for(const m of ms){const i=S.indexOf(m%12);if(i>=0)out.set(m,i<3?'yellow':'blue')}return out}
+  if(mode==='kind'){if(!c)return out;const k=/dim|augmented|sus/.test(c.q)?'coral':/minor|^half/.test(c.q)&&c.q!=='major seven'?'violet':'amber';ms.forEach(m=>out.set(m,k));return out}
+  if(ms.length<2)return out;const r=c?c.r:Math.min(...ms)%12,fif=c?(/dim/.test(c.q)?6:c.q==='augmented'?8:7):7;for(const m of ms){const v=(m%12-r+12)%12;out.set(m,v===0?'amber':v===4?'teal':v===3?'sky':v===fif?'violet':'coral')}return out}
+function paintColours(ms,free){const C=keyColours(ms);main.querySelectorAll('.kb [data-m]').forEach(k=>{const n=C.get(+k.dataset.m),nm=k.querySelector('.nm');k.style.boxShadow='';if(k.dataset.cc){k.style.background='';delete k.dataset.cc}
+  /* a key that has no colour in this choice stays grey, so that it is not taken for one that has */
+  if(!n){if(free&&colourMode()!=='off'&&ms.includes(+k.dataset.m)){k.dataset.cc='none';if(k.classList.contains('b'))k.style.background='#5a6070';else k.style.boxShadow='inset 0 -64px 0 #dfe1e8';if(nm)nm.style.color=k.classList.contains('b')?'#fff':'#16181d'}return}const [bg,fg]=CC[n];k.dataset.cc=n;if(k.classList.contains('b')){k.style.background=bg}else k.style.boxShadow='inset 0 -64px 0 '+bg;if(nm)nm.style.color=fg});return C}
+/* what the colours mean, in words, for the keys that are down */
+function colourKey(){const m=colourMode(),chip=(c,t)=>'<span style="display:inline-flex;align-items:center;gap:7px;margin:3px 9px"><i style="width:18px;height:18px;border-radius:5px;background:'+CC[c][0]+'"></i>'+t+'</span>';
+  return m==='parts'?chip('amber','root')+chip('teal','third, major')+chip('sky','third, minor')+chip('violet','fifth')+chip('coral','other note'):m==='kind'?chip('amber','major')+chip('violet','minor')+chip('coral','other chord'):m==='blocks'?chip('yellow','block of three')+chip('blue','block of four'):''}
+/* the first time a child turns a choice on, the app says what it shows */
+async function explainColours(mode){const see=async(ms,t,sp)=>{const c=nameChord(ms);hint(x=>ms.includes(x));nameAs(ms,ms.map(m=>c.names[m%12]));paintColours(ms);chord(ms,0,1.5);await show(t,900,sp)};
+  q('Colours on the keys.',kb(48,84));centerKb(64);
+  if(mode==='kind'){await see([60,64,67],'Major is amber.','A major chord turns amber. This is C major.');await see([60,63,67],'Minor is violet.','A minor chord turns violet. This is C minor.')}
+  if(mode==='blocks'){const M=SCALES[0].ms;for(const [a,b,t,sp] of [[0,3,'The block of three is yellow.','In the scale of C major, the block of three is yellow. It is C, D and E.'],[3,7,'The block of four is blue.','The block of four is blue. It is F, G, A and B.']]){const ms=M.slice(a,b);hint(x=>ms.includes(x));nameAs(ms,ms.map(oneName));paintColours(ms);await show(t,700,sp)}}
+  if(mode==='parts'){await see([60,64,67],'A chord has three parts.','Every chord you built has three parts: a root, a third and a fifth. Remember how you built it: play, skip, play, skip, play.');await show('The root is amber.',800,'This is C major. The root is C, and it is amber.');await show('E is the third.',800,'Count the letters from the root. C is one, D is two and E is three. So E is the third, and it is green.');await show('G is the fifth.',800,'Keep counting. F is four and G is five. So G is the fifth, and it is violet.');
+    if(seenIntro('6.9'))await see([64,67,72],'Now the chord is turned over.','Now the chord is turned over. C is on the right, and it is still amber, because it is still the root.');await see([60,63,67],'In a minor chord, the third is light blue.','This is C minor. Count from the root again. C is one, D is two, and E flat is three, because its letter is E. So E flat is the third. In a minor chord, the third is one key to the left, and it is light blue.')}
+  hint(()=>false);nameAs([],[]);paintColours([])}
 /* play anything: every key that is down is lit and named, and the name of the note or chord is written large. The last thing stays until the next key. */
 async function mirror(){
   let talk=true,t=0,shown=[],settle=0;
-  q('Play anything on the piano.','<div style="min-height:150px;width:100%;display:grid;place-items:center;align-content:center;text-align:center" aria-live="polite"><div id="mn" style="font-size:clamp(44px,8vw,76px);font-weight:700;line-height:1.1;color:var(--lead)"></div><div id="mx" style="font-size:clamp(20px,2.6vw,26px);margin-top:8px"></div></div>'+kb(21,108),
-    '<div class="row" style="justify-content:center"><button class="again" data-act="mtalk">Voice: on</button><button class="again" data-v="end">Finish</button></div>');centerKb(60);
+  q('Play anything on the piano.','<div style="min-height:104px;width:100%;display:grid;place-items:center;align-content:center;text-align:center" aria-live="polite"><div id="mn" style="font-size:clamp(40px,6vw,62px);font-weight:700;line-height:1.1;color:var(--lead)"></div><div id="mx" style="font-size:clamp(20px,2.6vw,26px);margin-top:8px"></div></div>'+kb(21,108),
+    '<div id="ck" style="text-align:center;font-size:16px;min-height:26px"></div><div class="row" style="justify-content:center"><button class="again" data-act="mtalk">Voice: on</button>'+(CMODES.filter(x=>x[2]()).length>1?'<button class="again" data-act="mcol" id="mcb"></button>':'')+'<button class="again" data-v="end">Finish</button></div>');centerKb(60);
+  const cshow=()=>{const b=$('#mcb');if(b)b.textContent='Colours: '+CMODES.find(x=>x[0]===colourMode())[1].toLowerCase()+(colourMode()==='blocks'?', '+short(colourScale().name):'');const e=$('#ck');if(e)e.innerHTML=colourKey()};cshow();
   const mx=x=>{const e=$('#mx');if(e)e.textContent=x},big=x=>{const e=$('#mn');if(e)e.textContent=x};
   mx(real()?'Press one key, or press a few keys together.':'The piano is not connected, so play the keys on the screen.');
   acts.mtalk=()=>{talk=!talk;if(!talk)hush();const b=main.querySelector('[data-act="mtalk"]');if(b)b.textContent='Voice: '+(talk?'on':'off')};
   const paint=()=>{const ms=shown,c=nameChord(ms),nm=m=>c?c.names[m%12]:oneName(m);main.querySelectorAll('.nm').forEach(x=>x.remove());
-    main.querySelectorAll('.kb [data-m]').forEach(k=>{const m=+k.dataset.m,on=ms.includes(m);k.classList.toggle('hint',on);if(on)k.insertAdjacentHTML('beforeend','<i class="nm" style="font-style:normal">'+short(nm(m))+'</i>')});
+    main.querySelectorAll('.kb [data-m]').forEach(k=>{const m=+k.dataset.m,on=ms.includes(m);k.classList.toggle('hint',on);if(on)k.insertAdjacentHTML('beforeend','<i class="nm" style="font-style:normal">'+short(nm(m))+'</i>')});paintColours(ms,true);
     let voice='';const L=[...new Set(ms.map(nm))];
     if(!ms.length)return '';
     if(ms.length===1){const m=ms[0],pc=m%12;big(m===60?'Middle C':BLACK.has(pc)?short(BK[pc][0])+' or '+short(BK[pc][1]):letterOf(pc));mx(BLACK.has(pc)?'This black key has two names: '+BK[pc][0]+' and '+BK[pc][1]+'.':whereOn(m)+'.');voice=m===60?'That is middle C.':'That is '+oneName(m)+'.'}
     else if(L.length===1){big(short(L[0])+' and '+short(L[0]));mx(ms.length===2?'Both keys have the same name.':'All the keys have the same name.');voice='That is '+L[0]+'.'}
     else if(L.length===2){big(L.map(short).join(' and '));mx('You are playing two notes together.');voice=L.join(' and ')+'.'}
-    else if(c){big(short(c.name));mx('The notes are '+listAnd(c.order.map(short))+'.'+(c.pos>0?' The lowest note is '+short(c.names[Math.min(...ms)%12])+', so this is '+['','first','second','third'][c.pos]+' inversion.':''));voice='That is '+c.name+'. The notes are '+listAnd(c.order)+'.'}
+    else if(c){big(short(c.name));mx('The notes are '+listAnd(c.order.map(short))+'.'+(c.pos>0&&seenIntro('6.9')?' The lowest note is '+short(c.names[Math.min(...ms)%12])+', so this is '+['','first','second','third'][c.pos]+' inversion.':''));voice='That is '+c.name+'. The notes are '+listAnd(c.order)+'.'}
     else{big(L.map(short).join(' '));mx('You are playing '+listAnd(L.map(short))+' together.')}
     return voice};
   /* notes that go down together are one chord: wait a moment before the voice speaks, and never talk over the playing */
   let fresh=[];/* a quick tap can be up again before the page looks, so the keys that just went down count too */
   const now=()=>{const h=[...new Set([...heldList(),...fresh])].sort((a,b)=>a-b);fresh=[];if(!h.length)return;shown=h;const v=paint();clearTimeout(t);hush();if(talk&&v)t=setTimeout(()=>say(v).catch(()=>{}),650)};
   listener=m=>{fresh.push(m);clearTimeout(settle);settle=setTimeout(now,45)};heldFn=()=>{clearTimeout(settle);settle=setTimeout(()=>{const h=heldList();if(fresh.length||h.length>shown.length)now()},45)};
+  let again=false;acts.mcol=()=>{again=true;const f=tapFn;if(f)f('col')};
   try{await tap()}finally{clearTimeout(t);clearTimeout(settle);listener=null;heldFn=null;hush()}
+  if(again){await colourPage();return mirror()}
 }
+/* choose the colours. A choice that is not open yet says which idea it waits for. */
+async function colourPage(){while(true){const m=colourMode(),n=lst('4.8').lvl||1;
+    main.innerHTML='<div class="scr"><h1>Colours on the keys</h1><p class="sub">Colours show one idea at a time. They are never shown in a question.</p><div class="pickrow">'+CMODES.map(([id,t,open])=>'<button data-v="'+(open()?'c'+id:'')+'"'+(open()?'':' disabled')+' class="'+(id===m?'on':'')+'">'+t+'</button>').join('')+'</div>'+(m==='blocks'&&n>1?'<p class="small" style="margin:10px 0 0">Scale</p><div class="pickrow">'+SCALES.slice(0,n).map((S,i)=>'<button data-v="k'+i+'" class="'+(colourScale()===S?'on':'')+'">'+short(S.name)+'</button>').join('')+'</div>':'')+'<div style="text-align:center;font-size:17px;margin-top:8px">'+colourKey()+'</div><button class="big" data-v="end">Done</button></div>';
+    const v=await tap();if(v==='end')return;if(!v)continue;if(v[0]==='k'){K().ckey=+v.slice(1);touch('kids/'+kid);continue}
+    const id=v.slice(1);K().colours=id;K().cseen=K().cseen||{};const first=id!=='off'&&!K().cseen[id];if(first)K().cseen[id]=today();touch('kids/'+kid);if(first)await explainColours(id);else if(id!=='off')say('Now the colours show '+{kind:'major and minor chords',blocks:'the blocks of a scale',parts:'the parts of a chord'}[id]+'. The words under the piano tell you what each colour means.').catch(()=>{})}}
 /* part one grows with the child: first only lights to follow, then the note C, then tunes with the key names */
 async function opening(){
   const g=lettersKnown(),pat=g.length===7?['C','E','G','E','C']:['C','D','E','D','C'];
