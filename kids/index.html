@@ -67,6 +67,7 @@ h2{font-size:24px;margin:0 0 10px;line-height:1.2}
 .choice .t1{font-size:30px;font-weight:700;line-height:1.1}
 .choice .t2{color:var(--mute);font-size:16px}
 /* keyboard */
+.kbm{display:block;width:100%;height:clamp(26px,4.6vh,38px);margin:0 0 -4px;cursor:pointer;touch-action:none}
 .kbw{width:100%;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:6px;scrollbar-width:thin}
 .kb{position:relative;display:flex;height:clamp(150px,26vh,230px);width:max-content;margin:0 auto;touch-action:pan-x;user-select:none;-webkit-user-select:none}
 .kb .w{position:relative;width:clamp(40px,5.4vw,56px);height:100%;background:var(--ivory);border:1px solid #b9b6ad;border-top:0;border-radius:0 0 9px 9px;margin-right:-1px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.06)}
@@ -197,9 +198,12 @@ function audio(need){
   if(ac.state==='suspended')ac.resume();
   return ac;
 }
+let restT=0,restAt=0;
+const sleepSound=()=>{clearTimeout(restT);try{if(ac&&ac.state==='running')ac.suspend().catch(()=>{})}catch(e){}};
+function restSoon(sec){const at=performance.now()+(sec+2.5)*1000;if(at<restAt)return;restAt=at;clearTimeout(restT);restT=setTimeout(sleepSound,(sec+2.5)*1000)}
 const hz=m=>440*Math.pow(2,(m-69)/12);
 function synth(m,delay,dur,vel){
-  audio(true);
+  audio(true);restSoon(delay+dur);
   const t=ac.currentTime+delay+.02,f=hz(m),B=.00035;
   const out=ac.createGain(),lp=ac.createBiquadFilter();
   lp.type='lowpass';lp.Q.value=.4;
@@ -234,9 +238,10 @@ function stopPiano(){dueT.forEach(clearTimeout);dueT.clear();for(const m of [...
 const viaPref=()=>{if(store.fam.viaSet)return store.fam.via;try{if(localStorage.getItem('pbe-out')==='tab')return 'tablet'}catch(e){}return 'keyboard'};
 function viaKeys(){return viaPref()!=='tablet'&&midiOut&&midiIn>0}
 function note(m,delay=0,dur=.8,vel=.7,forceTablet=false){
+  if(document.hidden)return;
   if(!forceTablet&&viaKeys()){
     /* Android drops notes that are stamped for later, so each one is sent when it is due */
-    const v=Math.round(30+vel*80),on=()=>{try{midiOut.send([0x90,m,v]);sounding.set(m,(sounding.get(m)||0)+1);later(()=>offKey(m),dur*1000)}catch(e){synth(m,0,dur,vel)}};
+    const v=Math.round(30+vel*80),on=()=>{if(document.hidden)return;try{midiOut.send([0x90,m,v]);sounding.set(m,(sounding.get(m)||0)+1);later(()=>offKey(m),dur*1000)}catch(e){synth(m,0,dur,vel)}};
     if(delay>.004)later(on,delay*1000);else on();
   }else synth(m,delay,dur,vel);
 }
@@ -302,7 +307,7 @@ async function speakNow(text){await loadRec();const v=!tts&&recVoice();if(!v)ret
   H.forEach(h=>{if(recIdx[v].has(h))recGet(v,h).catch(()=>{})});
   for(let i=0;i<S.length;i++){if(mine!==recTurn)return;if(recIdx[v].has(H[i])){const r=await recPlay(v,H[i]);if(r==='stopped')return;if(r==='done'){await sleep(i<S.length-1?160:0);continue}}
     if(mine!==recTurn)return;await deviceSpeak(S[i])}}
-async function deviceSpeak(text){const cap=(4000+text.length*120)/(PACE[voicePref.pace]||.92),rate=PACE[voicePref.pace]||.92;
+async function deviceSpeak(text){if(document.hidden)return;const cap=(4000+text.length*120)/(PACE[voicePref.pace]||.92),rate=PACE[voicePref.pace]||.92;
   if(tts){try{await Promise.race([tts.speak(text,{voice:['buttery','airy','glassy','rounded'].includes(voicePref.claude)?voicePref.claude:'rounded',rate:Math.max(.7,rate+.03)}).catch(()=>{}),sleep(cap)])}catch(e){}}
   else if(window.speechSynthesis&&window.SpeechSynthesisUtterance){try{const u=new SpeechSynthesisUtterance(text),v=browserVoice();if(v){u.voice=v;u.lang=v.lang}u.rate=rate;u.pitch=1;await Promise.race([new Promise(r=>{u.onend=r;u.onerror=r;speechSynthesis.speak(u)}),sleep(cap)])}catch(e){}}}
 async function say(text){
@@ -383,8 +388,22 @@ function keyDown(m,src,v=70){
   document.querySelectorAll('.kb [data-m="'+m+'"]').forEach(k=>{k.classList.add('on');setTimeout(()=>k.classList.remove('on'),260)});
   if(listener)listener(m);else if(view==='play')pendingKey={m,t:performance.now()};
 }
-function kb(lo=48,hi=84,cls=''){
-  let h='<div class="kbw"><div class="kb '+cls+'">';
+/* the screen piano has the same keys as the piano in the room. Lessons say where to look (centerKb), and the small piano above shows the whole keyboard,
+   with the part that is on the screen marked. */
+const KRANGE={88:[21,108],76:[28,103],61:[36,96],49:[36,84]},kRange=()=>KRANGE[+store.fam.keys]||KRANGE[88];
+function miniKb(lo,hi){let w='',b='',x=0;for(let m=lo;m<=hi;m++)if(BLACK.has(m%12))b+='<rect data-k="'+m+'" x="'+(x*20-6)+'" y="0" width="12" height="26" fill="#17181c"/>';else{w+='<rect data-k="'+m+'" x="'+(x*20)+'" y="0" width="20" height="42" fill="#fffef8" stroke="#aaa79c" stroke-width="1.2"/>';x++}
+  return '<svg class="kbm" viewBox="-2 -3 '+(x*20+4)+' 48" preserveAspectRatio="none" role="img" aria-label="the whole piano. Tap a part to see it below.">'+w+b+'<rect class="kbv" x="0" y="-1.5" width="100" height="45" rx="5" fill="none" stroke="var(--lead)" stroke-width="5"/></svg>'}
+/* the small piano copies whatever the big one shows */
+let miniT=0;
+function syncMini(){miniT=0;const w=main.querySelector('.kbw'),s=main.querySelector('.kbm');if(!w||!s)return;const keys=w.querySelectorAll('[data-m]');
+  keys.forEach(k=>{const r=s.querySelector('[data-k="'+k.dataset.m+'"]');if(!r)return;const c=k.classList,black=c.contains('b'),cc=CC[k.dataset.cc],p=k.querySelector(':scope>.pel'),f=cc?cc[0]:c.contains('miss')?'#8a8f9b':c.contains('hint')?'var(--accent)':p?(p.classList.contains('p4')?'#1f8fe5':'#f6cf1f'):c.contains('on')?'var(--lead)':black?'#17181c':'#fffef8';if(r.getAttribute('fill')!==f)r.setAttribute('fill',f)});
+  const v=s.querySelector('.kbv'),T=w.scrollWidth,N=(s.viewBox.baseVal?s.viewBox.baseVal.width:0)-4;if(T&&N>0){v.setAttribute('x',w.scrollLeft/T*N);v.setAttribute('width',Math.min(1,w.clientWidth/T)*N)}}
+const wantMini=()=>{if(!miniT)miniT=requestAnimationFrame(syncMini)};
+new MutationObserver(wantMini).observe(main,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style']});
+main.addEventListener('scroll',wantMini,true);addEventListener('resize',wantMini);
+main.addEventListener('pointerdown',e=>{const s=e.target.closest&&e.target.closest('.kbm');if(!s)return;e.preventDefault();const r=s.getBoundingClientRect(),w=main.querySelector('.kbw');w.scrollTo({left:(e.clientX-r.left)/r.width*w.scrollWidth-w.clientWidth/2,behavior:'smooth'})});
+function kb(_lo,_hi,cls=''){const [lo,hi]=kRange();
+  let h=miniKb(lo,hi)+'<div class="kbw"><div class="kb '+cls+'">';
   for(let m=lo;m<=hi;m++){if(BLACK.has(m%12))continue;
     h+='<div class="w" data-m="'+m+'" role="button" aria-label="key">';
     if(m+1<=hi&&BLACK.has((m+1)%12))h+='<div class="b" data-m="'+(m+1)+'" role="button" aria-label="black key"></div>';
@@ -416,14 +435,14 @@ document.addEventListener('pointerdown',e=>{const k=e.target.closest('[data-m]')
 /* when the cable goes in or out, Android moves the sound to another speaker. The old sound engine stays silent, so a new one is made for the next sound */
 const wakeSound=(moved)=>{try{if(!ac)return;if(moved===true){const old=ac;ac=null;master=null;setTimeout(()=>old.close().catch(()=>{}),50)}else if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}};
 try{navigator.mediaDevices&&navigator.mediaDevices.addEventListener('devicechange',()=>wakeSound(true))}catch(e){}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){midiTurn++;clearTimeout(lookT);dropPiano();midiState='none';status()}else{wakeSound();looks=0;initMidi()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();sleepSound();midiTurn++;clearTimeout(lookT);dropPiano();midiState='none';status()}else{wakeSound();looks=0;initMidi()}});
 let midiFrame=null,midiTurn=0;
-function dropPiano(){if(midiFrame){midiFrame.remove();midiFrame=null}midiAcc=null;held.clear();midiIn=0;midiOut=null}
+function dropPiano(){stopPiano();try{midiOut&&midiOut.send([0xb0,123,0])}catch(e){}if(midiFrame){midiFrame.remove();midiFrame=null}midiAcc=null;held.clear();midiIn=0;midiOut=null}
 async function askMidi(){if(midiFrame||midiTurn===1&&document.referrer.startsWith(location.origin)){dropPiano();await sleep(900)}
   const f=document.createElement('iframe');f.hidden=true;f.setAttribute('allow','midi');f.title='';document.body.append(f);midiFrame=f;
   try{return await f.contentWindow.navigator.requestMIDIAccess()}catch(e){if(midiFrame===f){f.remove();midiFrame=null}return navigator.requestMIDIAccess()}}
 /* let go of the piano when this page is left or hidden, so that Play by ear can have it */
-addEventListener('pagehide',()=>{midiTurn++;dropPiano()});
+addEventListener('pagehide',()=>{hush();sleepSound();midiTurn++;dropPiano()});
 addEventListener('pageshow',e=>{if(e.persisted){looks=0;initMidi()}});
 /* the piano may be switched on late, or be let go by another page a moment later */
 let tellT=0;function tellPiano(t,ms){let e=$('#kbdmsg');if(!e){e=document.createElement('div');e.id='kbdmsg';e.setAttribute('role','status');e.style.cssText='position:fixed;top:66px;right:16px;max-width:min(420px,calc(100vw - 32px));z-index:60;padding:14px 18px;border-radius:16px;background:var(--ink);color:var(--bg);font-size:17px;line-height:1.35;box-shadow:0 6px 24px rgba(0,0,0,.25)';document.body.append(e)}clearTimeout(tellT);e.textContent=t;e.hidden=!t;if(ms)tellT=setTimeout(()=>{e.hidden=true},ms)}
@@ -480,7 +499,7 @@ let view='',kid=null,qi=0,qn=0;
 const K=()=>store.kids[kid];
 const nameOf=id=>(store.fam.children.find(c=>c.id===id)||{}).name||'';
 function dots(){if(!qn)return '';let h='<div class="dots">';for(let i=0;i<qn;i++)h+='<b class="'+(i<qi?'d':i===qi?'c':'')+'"></b>';return h+'</div>'}
-function q(prompt,body,foot=''){pendingKey=null;main.innerHTML='<div class="scr">'+dots()+'<div class="prompt" id="pr">'+esc(prompt)+'</div>'+body+'<div class="fb" id="fb"></div>'+foot+'</div>'}
+function q(prompt,body,foot=''){pendingKey=null;main.innerHTML='<div class="scr">'+dots()+'<div class="prompt" id="pr">'+esc(prompt)+'</div>'+body+'<div class="fb" id="fb"></div>'+foot+'</div>';if(main.querySelector('.kbw'))centerKb(60)}
 const setPr=t=>{const p=$('#pr');if(p)p.textContent=t};
 const setFb=t=>{const p=$('#fb');if(p)p.textContent=t};
 const againBtn='<button class="again" data-act="again">Listen again</button>';
@@ -1102,7 +1121,7 @@ const rwd=b=>b==='ta'?RW().one:b==='ti'?RW().two:'rest';
 const RHY=[['ta','ta','ta','ta'],['ta','ta','ti','ta'],['ti','ti','ta','ta'],['ti','ta','ti','ta'],['ti','ti','ti','ta'],['ta','ta','ti','ti'],['ta','ti','ta','ta'],['ti','ta','ta','ta']];
 const RHYR=[['ta','rest','ta','rest'],['ta','ti','ta','rest'],['rest','ta','ta','ta'],['ti','ta','ta','rest'],['ta','ta','rest','ta'],['ti','ti','ta','rest']];
 const BEAT=650;
-function click(delay,acc){if(viaKeys()){/* a short high note on the piano keeps the beat */const m=acc?96:91,go=()=>{try{midiOut.send([0x90,m,acc?74:52]);later(()=>midiOut&&midiOut.send([0x80,m,0]),45)}catch(e){}};if(delay>.004)later(go,delay*1000);else go();return}audio(true);const t=ac.currentTime+delay+.02,o=ac.createOscillator(),g=ac.createGain();o.frequency.value=acc?1760:1320;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(acc?.12:.07,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+.06);o.connect(g);g.connect(master);o.start(t);o.stop(t+.08)}
+function click(delay,acc){if(document.hidden)return;if(viaKeys()){/* a short high note on the piano keeps the beat */const m=acc?96:91,go=()=>{try{midiOut.send([0x90,m,acc?74:52]);later(()=>midiOut&&midiOut.send([0x80,m,0]),45)}catch(e){}};if(delay>.004)later(go,delay*1000);else go();return}audio(true);restSoon(delay);const t=ac.currentTime+delay+.02,o=ac.createOscillator(),g=ac.createGain();o.frequency.value=acc?1760:1320;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(acc?.12:.07,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+.06);o.connect(g);g.connect(master);o.start(t);o.stop(t+.08)}
 function rhySvg(card,lit){
   let h='<svg class="staff" viewBox="0 0 560 160" role="img" aria-label="rhythm">';
   card.forEach((b,i)=>{const x=70+i*135,col=i===lit?'var(--lead)':'var(--ink)';
@@ -2026,7 +2045,7 @@ function noteKey(pc,ok,ms){const x=keyLog(pc);x.push([ok?1:0,Math.min(20000,Math
 /* new and weak keys come up most; never the same key twice in a row */
 function pickKey(set,last){const w=set.filter(p=>p!==last||set.length===1).map(p=>{const n=((K().keys||{})[p]||[]).length;return [p,n===0?6:keySure(K(),p)?1:4]});let r=Math.random()*w.reduce((a,x)=>a+x[1],0);for(const [p,v] of w){r-=v;if(r<=0)return p}return w[w.length-1][0]}
 const ZONE={low:m=>m<=55,high:m=>m>=72};
-const HIW=()=>real()?({49:84,61:96,76:103}[+store.fam.keys]||107):107,LOW=()=>real()?({49:36,61:36,76:28}[+store.fam.keys]||24):24;
+const HIW=()=>({49:84,61:96,76:103}[+store.fam.keys]||107),LOW=()=>({49:36,61:36,76:28}[+store.fam.keys]||24);
 /* one question about one key. mode: 'lesson' (clue, then correction), 'drill' (quick), 'test' (no help) */
 async function askKey(pc,kind,mode,force){
   const black=BLACK.has(pc),lo=LOW(),hi=HIW(),names=black?(sharpsKnown()?pick([SHARPS,FLATS]):SHARPS):drillSet().filter(p=>!BLACK.has(p)).map(letterOf),w=black?names[BPC.indexOf(pc)]:letterOf(pc);
@@ -2708,14 +2727,14 @@ function reviewed(id,ok){const st=lst(id),iv=(st.rv&&st.rv.iv)||2;st.rv={d:today
 const ready=id=>{const D=L[id];if(D.needs==='thumb')return ['first','full'].includes(store.fam.thumb);return !D.needs||(real()&&(D.needs!=='pedal'||store.fam.pedal==='yes'))};
 const did=id=>{const x=K().lessons[id];return !!(x&&((x.d8||[]).length||x.mastered))};
 async function everyC(){
-  const need=midiState==='connected'?(store.fam.keys==88?8:store.fam.keys==49?5:6):4;
-  q('Play every C, from left to right.','<div class="found">'+'<b></b>'.repeat(need)+'</div>'+kb(48,84));centerKb(48);
+  const need=store.fam.keys==88?8:store.fam.keys==49?5:6,firstC=Math.ceil(kRange()[0]/12)*12;
+  q('Play every C, from left to right.','<div class="found">'+'<b></b>'.repeat(need)+'</div>'+kb());centerKb(firstC);
   await say('Now here is a challenge for you. Start at the far left of the piano, where the lowest notes are. Play every C, one by one, all the way to the far right. Go as quickly as you can.');
   let found=[],start=0,skip=false;
   const res=await wait(d=>{const cap=setTimeout(()=>{listener=null;d(false)},40000);listener=m=>{if(!start)start=performance.now();if(m%12!==0)return;const last=found[found.length-1];
     if(last!==undefined&&m<=last)return;
-    if((last!==undefined&&m-last>12)||(midiState!=='connected'&&last===undefined&&m!==48)){skip=true;found=[];main.querySelectorAll('.found b').forEach(b=>b.classList.remove('f'));setFb('You missed one. Start again from the far left.');return}
-    found.push(m);setFb('');main.querySelectorAll('.found b')[found.length-1]?.classList.add('f');if(found.length>=need){clearTimeout(cap);listener=null;d(true)}}});
+    if((last!==undefined&&m-last>12)||(midiState!=='connected'&&last===undefined&&m!==firstC)){skip=true;found=[];main.querySelectorAll('.found b').forEach(b=>b.classList.remove('f'));setFb('You missed one. Start again from the far left.');return}
+    found.push(m);if(!real())centerKb(Math.min(kRange()[1],m+12));setFb('');main.querySelectorAll('.found b')[found.length-1]?.classList.add('f');if(found.length>=need){clearTimeout(cap);listener=null;d(true)}}});
   const secs=start?Math.max(1,Math.round((performance.now()-start)/1000)):99;lst('1.3').lastRun=res?secs:99;
   if(res){await fbSay('You found every C in '+numWord(secs)+(secs===1?' second.':' seconds.'),600);return true}
   miss('1.3','every C in time');hint(m=>m%12===0);await fbSay('Here are all the Cs. We will try again next time.',800);return false;
@@ -3041,7 +3060,7 @@ async function mirror(){
     return voice};
   /* notes that go down together are one chord: wait a moment before the voice speaks, and never talk over the playing */
   let fresh=[];/* a quick tap can be up again before the page looks, so the keys that just went down count too */
-  const now=()=>{const h=[...new Set([...heldList(),...fresh])].sort((a,b)=>a-b);fresh=[];if(!h.length)return;shown=h;const v=paint();clearTimeout(t);hush();if(talk&&v)t=setTimeout(()=>say(v).catch(()=>{}),650)};
+  const now=()=>{const h=[...new Set([...heldList(),...fresh])].sort((a,b)=>a-b);fresh=[];if(!h.length)return;shown=h;{const w=main.querySelector('.kbw').getBoundingClientRect(),out=h.some(m=>{const k=main.querySelector('.kb [data-m="'+m+'"]');if(!k)return false;const r=k.getBoundingClientRect();return r.left<w.left||r.right>w.right});if(out)centerKb(h[Math.floor(h.length/2)])}const v=paint();clearTimeout(t);hush();if(talk&&v)t=setTimeout(()=>say(v).catch(()=>{}),650)};
   listener=m=>{fresh.push(m);clearTimeout(settle);settle=setTimeout(now,45)};heldFn=()=>{clearTimeout(settle);settle=setTimeout(()=>{const h=heldList();if(fresh.length||h.length>shown.length)now()},45)};
   let again=false;acts.mcol=()=>{again=true;const f=tapFn;if(f)f('col')};
   try{await tap()}finally{clearTimeout(t);clearTimeout(settle);listener=null;heldFn=null;hush()}
