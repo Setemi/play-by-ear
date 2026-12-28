@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sound check</title><meta name="robots" content="noindex">
+<style>:root{--ink:#16181d;--bg:#fff;--soft:#f1f2f6;--lead:#2a35c9;--line:#d5d8e0;--mute:#596070}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.5 Andika,system-ui,sans-serif}main{max-width:680px;margin:0 auto;padding:32px 20px 60px}h1{font-size:34px;line-height:1.2;margin:0 0 12px}p{margin:0 0 14px}ol{padding-left:26px;margin:0 0 18px}li{margin:6px 0}.n{color:var(--mute);font-size:16px}.row{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}button{font:700 20px Andika,system-ui,sans-serif;min-height:60px;min-width:76px;padding:10px 24px;border-radius:18px;border:2px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}button.go{background:var(--lead);border-color:var(--lead);color:#fff}button:focus-visible{outline:4px solid #9aa3f0;outline-offset:2px}pre{white-space:pre-wrap;background:var(--soft);border-radius:14px;padding:14px;font:14px/1.5 ui-monospace,monospace;max-height:320px;overflow:auto}</style></head>
+<body><main id="m"></main>
+<script>
+'use strict';
+/* Finds which action makes the tablet lose its sound to the piano. After each action it plays one, two or three beeps, and asks how many were heard. */
+const $=s=>document.querySelector(s),M=$('#m'),sleep=ms=>new Promise(r=>setTimeout(r,ms)),LOG='snd-log',RUN='snd-run',log=[];const t0=performance.now();
+const put=x=>{log.push(((performance.now()-t0)/1000).toFixed(1)+'s '+x)};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ask=(html,btn)=>new Promise(r=>{M.innerHTML=html+'<div class="row">'+btn.map((b,i)=>'<button data-i="'+i+'" class="'+(b[2]?'go':'')+'">'+esc(b[0])+'</button>').join('')+'</div>';M.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{const v=btn[+b.dataset.i][1];if(v!=='c')M.innerHTML='<h1>Please wait a moment</h1>';r(v)}));M.querySelector('button').focus({preventScroll:true})});
+const say=html=>{M.innerHTML=html};
+/* beeps as an ordinary music file: two channels, 44,100 samples a second, the same as the narration */
+function beeps(n){const R=44100,len=Math.round(R*(.4+n*.55+.3)),b=new ArrayBuffer(44+len*4),d=new DataView(b),w=(o,t)=>[...t].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt(0)));w(0,'RIFF');d.setUint32(4,36+len*4,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,2,true);d.setUint32(24,R,true);d.setUint32(28,R*4,true);d.setUint16(32,4,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,len*4,true);
+  const a=new Int16Array(b,44);for(let k=0;k<n;k++){const s=Math.round(R*(.4+k*.55)),L=Math.round(R*.3);for(let i=0;i<L;i++){const e=Math.min(1,i/400,(L-i)/2000),x=Math.sin(2*Math.PI*660*i/R)*e*15000;a[(s+i)*2]=x;a[(s+i)*2+1]=x}}return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+let last=0;
+async function playBeeps(){let n;do n=1+Math.floor(Math.random()*3);while(n===last);last=n;const u=beeps(n),a=new Audio(u);const r=await new Promise(res=>{a.onended=()=>res('ended');a.onerror=()=>res('error');a.play().catch(e=>res('refused: '+e.name));setTimeout(()=>res('no end'),6000)});put('beeps: '+n+', the player says '+r+' at '+a.currentTime.toFixed(2)+'s');a.removeAttribute('src');a.load();URL.revokeObjectURL(u);return n}
+async function heard(title){for(let k=0;k<2;k++){say('<h1>Listen</h1><p>Some beeps are playing now.</p>');const n=await playBeeps();const v=await ask('<h1>How many beeps did you hear?</h1><p class="n">'+esc(title)+'</p>',[['None',0],['1',1],['2',2],['3',3]]);put('answer: '+v);if(v===n)return true;if(v===0||k)return false}return false}
+/* ----- the things the apps do ----- */
+let ac=null,frame=null,acc=null,out=null,inp=0;
+const actions=[
+ ['Do nothing for ninety seconds',async()=>{const T=window.WAIT||90;for(let k=T;k>0;k--){say('<h1>Please leave the tablet alone</h1><p>This step shows whether the sound goes by itself. '+k+' seconds are left.</p>');await sleep(1000)}put('nothing was done for '+T+' seconds')}],
+ ['Play a beep with the page’s sound engine',async()=>{ac=new AudioContext();put('engine made, '+ac.sampleRate+' Hz, state '+ac.state);await ac.resume();const o=ac.createOscillator(),g=ac.createGain();g.gain.value=.1;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.4);await sleep(1500);put('engine state '+ac.state+', delay '+(ac.outputLatency||0).toFixed(3))}],
+ ['Close the sound engine',async()=>{await ac.close();put('engine closed');ac=null;await sleep(600)}],
+ ['Ask Chrome for the piano',async()=>{await midi()}],
+ ['Play three notes on the piano through the cable',async()=>{await notes()}],
+ ['Play notes on the piano while the beeps play',async()=>{notes()}],
+ ['Let go of the piano',async()=>{drop();await sleep(1500)}],
+ ['Ask for the piano again',async()=>{await midi()}],
+ ['Let go and ask again, three times',async()=>{for(let i=0;i<3;i++){drop();await sleep(900);await midi()}}],
+ ['Play ten very short sounds one after another',async()=>{for(let i=0;i<10;i++){const u=beeps(1),a=new Audio(u);a.volume=.2;a.play().catch(()=>{});await sleep(350);a.pause();a.removeAttribute('src');a.load();URL.revokeObjectURL(u)}put('ten short players opened and closed')}],
+ ['Make and close the sound engine three times while the piano is connected',async()=>{for(let i=0;i<3;i++){const c=new AudioContext();await c.resume();await sleep(500);await c.close();await sleep(200)}put('engine made and closed three times')}],
+ ['Turn the screen off',async()=>{let hid=false;const h=()=>{put('page '+(document.hidden?'hidden':'shown'));if(document.hidden)hid=true};document.addEventListener('visibilitychange',h);await ask('<h1>Turn the screen off</h1><p>Press the tablet’s power button. Wait five seconds, and turn the screen on again. Then come back here.</p>',[['I did it','ok',1]]);document.removeEventListener('visibilitychange',h);if(!hid)put('the screen did not go off')}]];
+async function midi(){try{frame=document.createElement('iframe');frame.hidden=true;frame.setAttribute('allow','midi');document.body.append(frame);acc=await frame.contentWindow.navigator.requestMIDIAccess()}catch(e){put('piano refused: '+e.message);acc=null;return}
+  const I=[...acc.inputs.values()],O=[...acc.outputs.values()];inp=I.length;put('piano asked: '+(I.map(i=>(i.name||'no name')+' '+i.state).join(', ')||'no inputs')+' / '+O.length+' outputs');I.forEach(i=>{i.onmidimessage=()=>{}});out=O.find(o=>o.state!=='disconnected'&&!/through/i.test(o.name||''))||null;acc.onstatechange=e=>put('piano port: '+((e.port&&e.port.name)||'')+' '+((e.port&&e.port.state)||'')+' '+((e.port&&e.port.connection)||''));await sleep(700)}
+async function notes(){if(!out){put('no piano output, so no notes');return}const o=out;for(const m of [60,64,67]){o.send([0x90,m,60]);await sleep(350);o.send([0x80,m,0])}put('three notes sent')}
+function drop(){try{out&&out.send([0xb0,123,0])}catch(e){}if(acc)acc.onstatechange=null;if(frame){frame.remove();frame=null}acc=out=null;put('piano let go')}
+try{navigator.mediaDevices.addEventListener('devicechange',()=>put('the tablet’s sound devices changed'))}catch(e){}
+const info=()=>'Sound check, '+new Date().toLocaleString('en-CA')+'\n'+navigator.userAgent;
+async function result(lines){const kids=(()=>{try{return JSON.parse(localStorage.getItem(LOG)||'[]').slice(-60).join('\n')}catch(e){return ''}})(),txt=info()+'\n\n'+lines.join('\n')+'\n\nSteps\n'+log.join('\n')+(kids?'\n\nLittle Ears, last events\n'+kids:'');try{localStorage.setItem(RUN,txt)}catch(e){}
+  while(true){const v=await ask('<h1>'+esc(lines[0])+'</h1>'+lines.slice(1).map(l=>'<p>'+esc(l)+'</p>').join('')+'<p>Please copy this result and paste it in the chat.</p><pre>'+esc(txt)+'</pre>',[['Copy the result','c',1],['Start again','a']]);if(v==='a')return location.reload();try{await navigator.clipboard.writeText(txt);M.querySelector('button').textContent='Copied'}catch(e){getSelection().selectAllChildren(M.querySelector('pre'));document.execCommand('copy')}await sleep(1200)}}
+(async()=>{
+  const mode=await ask('<h1>Sound check</h1><p>This finds what makes the tablet lose its sound to the piano. It takes about six minutes.</p><p><b>Before you start:</b></p><ol><li>Close Chrome completely. Swipe it away from the list of open apps.</li><li>Leave the cable in, with the piano on.</li><li>Open Chrome again with only this page.</li></ol><p>After each step you will hear one, two or three beeps from the piano. Tap how many you heard.</p>',[['Start the check','full',1],['The sound is gone now','gone']]);
+  if(mode==='gone'){put('started because the sound was gone');return recover('The sound was gone before the check started.')}
+  if(!await heard('Before anything else'))return recover('The sound was gone from the start, before this page did anything.');
+  for(const [i,[t,f]] of actions.entries()){await ask('<p class="n">Step '+(i+1)+' of '+actions.length+'</p><h1>'+esc(t)+'</h1>',[['Do this step','go',1]]);say('<h1>'+esc(t)+'</h1><p>Please wait a moment.</p>');put('--- '+t);try{await f()}catch(e){put('failed: '+e.message)}
+    if(!await heard('After: '+t))return recover('The sound was lost after this step: '+t+'.')}
+  drop();await result(['Every step kept its sound.','Nothing in this check loses the sound. Use Little Ears until the voice goes silent. Then open this page again without closing Chrome, and tap “The sound is gone now”.'])})();
+/* which of three things brings the sound back? */
+async function recover(what){const L=[what];put('=== '+what);const back=async(t,line)=>{if(await heard(t)){L.push(line);await result(L);return true}return false};
+  say('<h1>Trying to bring the sound back</h1><p>Please wait ten seconds.</p>');try{if(ac){await ac.close();ac=null}}catch(e){}drop();await sleep(10000);if(await back('After letting go of everything for ten seconds','It came back when this page let go of the piano and the sound for ten seconds.'))return;
+  L.push('Letting go of everything for ten seconds did not bring it back.');const y=await ask('<h1>Is YouTube silent too?</h1><p>Open the YouTube app, not in Chrome, and play a video for a moment. Then come back here.</p>',[['It is silent','silent'],['I can hear it','heard'],['Skip','skip']]);put('YouTube: '+y);L.push(y==='silent'?'The YouTube app was silent too.':y==='heard'?'The YouTube app could be heard, so only Chrome had lost the sound.':'YouTube was not tried.');
+  await ask('<h1>Take the cable out</h1><p>Wait five seconds, and put it in again.</p>',[['I did it','ok',1]]);await sleep(2500);if(await back('After taking the cable out and putting it in','It came back when the cable was taken out and put in again.'))return;L.push('Taking the cable out and putting it in again did not bring it back.');await result(L)}
+</script></body></html>
