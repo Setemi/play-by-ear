@@ -225,7 +225,7 @@ function synth(m,delay,dur,vel){
   ns.buffer=nb;bp.type='bandpass';bp.frequency.value=Math.min(6000,f*4);bp.Q.value=1.2;ng.gain.value=.05*vel;
   ns.connect(bp);bp.connect(ng);ng.connect(out);ns.start(t);
 }
-let midiAcc=null,midiWhy='',heardKey=false,lookT=0,looks=0,midiOut=null,midiIn=0,midiState='none',midiName='',midiSeen=0;
+let midiAcc=null,portList='',midiWhy='',heardKey=false,lookT=0,looks=0,midiOut=null,midiIn=0,midiState='none',midiName='',midiSeen=0;
 const sounding=new Map(),dueT=new Set();
 const later=(f,ms)=>{const t=setTimeout(()=>{dueT.delete(t);f()},ms);dueT.add(t)};
 function offKey(m){const n=(sounding.get(m)||1)-1;if(n>0){sounding.set(m,n);return}sounding.delete(m);try{midiOut&&midiOut.send([0x80,m,0])}catch(e){}}
@@ -416,21 +416,30 @@ document.addEventListener('pointerdown',e=>{const k=e.target.closest('[data-m]')
 /* when the cable goes in or out, Android moves the sound to another speaker. The old sound engine stays silent, so a new one is made for the next sound */
 const wakeSound=(moved)=>{try{if(!ac)return;if(moved===true){const old=ac;ac=null;master=null;setTimeout(()=>old.close().catch(()=>{}),50)}else if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}};
 try{navigator.mediaDevices&&navigator.mediaDevices.addEventListener('devicechange',()=>wakeSound(true))}catch(e){}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){wakeSound();looks=0;if(midiAcc)initMidi()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){midiTurn++;clearTimeout(lookT);dropPiano();midiState='none';status()}else{wakeSound();looks=0;initMidi()}});
+let midiFrame=null,midiTurn=0;
+function dropPiano(){if(midiFrame){midiFrame.remove();midiFrame=null}midiAcc=null;held.clear();midiIn=0;midiOut=null}
+async function askMidi(){if(midiFrame||midiTurn===1&&document.referrer.startsWith(location.origin)){dropPiano();await sleep(900)}
+  const f=document.createElement('iframe');f.hidden=true;f.setAttribute('allow','midi');f.title='';document.body.append(f);midiFrame=f;
+  try{return await f.contentWindow.navigator.requestMIDIAccess()}catch(e){if(midiFrame===f){f.remove();midiFrame=null}return navigator.requestMIDIAccess()}}
+/* let go of the piano when this page is left or hidden, so that Play by ear can have it */
+addEventListener('pagehide',()=>{midiTurn++;dropPiano()});
+addEventListener('pageshow',e=>{if(e.persisted){looks=0;initMidi()}});
 /* the piano may be switched on late, or be let go by another page a moment later */
+let tellT=0;function tellPiano(t,ms){let e=$('#kbdmsg');if(!e){e=document.createElement('div');e.id='kbdmsg';e.setAttribute('role','status');e.style.cssText='position:fixed;top:66px;right:16px;max-width:min(420px,calc(100vw - 32px));z-index:60;padding:14px 18px;border-radius:16px;background:var(--ink);color:var(--bg);font-size:17px;line-height:1.35;box-shadow:0 6px 24px rgba(0,0,0,.25)';document.body.append(e)}clearTimeout(tellT);e.textContent=t;e.hidden=!t;if(ms)tellT=setTimeout(()=>{e.hidden=true},ms)}
 function lookAgain(){clearTimeout(lookT);if(looks>=24||document.hidden)return;lookT=setTimeout(()=>{if(midiState==='connected'||midiState==='unsupported')return;looks++;initMidi()},5000)}
-const whyNoPiano=()=>({connected:'The piano is connected'+(midiName?' as '+midiName:'')+'.',ready:'This page can listen to a piano, but the tablet does not show one. Check that the piano is on and the cable is in.',busy:'The tablet shows the piano, but this page could not open it'+(midiWhy?' ('+midiWhy+')':'')+'. Close the other tabs that use the piano.',blocked:'The browser did not let this page use the piano'+(midiWhy?' ('+midiWhy+')':'')+'. Tap the lock beside the address, and allow MIDI devices.',unsupported:'This browser cannot listen to a piano. Use Chrome.',none:'This page is still looking for the piano.'})[midiState]||'';
+const whyNoPiano=()=>({connected:'The piano is connected'+(midiName?' as '+midiName:'')+'.',ready:portList?'The tablet lists '+portList+', but no piano that is ready. Take the cable out, and put it in again. If that does not help, close Chrome completely, and open it again.':'This page is allowed to use a piano, but the tablet does not list one. Check that the piano is on, take the cable out, and put it in again. If that does not help, close Chrome completely, and open it again.',busy:'The tablet shows the piano, but this page could not open it'+(midiWhy?' ('+midiWhy+')':'')+'. Close the other tabs that use the piano.',blocked:'The browser did not let this page use the piano'+(midiWhy?' ('+midiWhy+')':'')+'. Tap the lock beside the address, and allow MIDI devices.',unsupported:'This browser cannot listen to a piano. Use Chrome.',none:'This page is still looking for the piano.'})[midiState]||'';
 async function initMidi(){
   if(!navigator.requestMIDIAccess){midiState='unsupported';status();return}
   try{
-    const acc=await navigator.requestMIDIAccess();
+    const mine=++midiTurn,acc=await askMidi();if(mine!==midiTurn)return;portList=[...acc.inputs.values()].map(i=>(i.name||'a port without a name')+' ('+i.state+')').join(', ');
     if(midiAcc&&midiAcc!==acc){midiAcc.onstatechange=null;midiAcc.inputs.forEach(i=>{i.onmidimessage=null})}midiAcc=acc;
     const bind=()=>{midiIn=0;held.clear();pedal=false;acc.inputs.forEach(i=>{if(i.state==='disconnected'||/through/i.test(i.name||''))return;midiIn++;midiName=i.name||'a keyboard';try{const o=i.open&&i.open();if(o&&o.catch)o.catch(e=>{midiWhy=String(e&&e.message||e);if(!heardKey){midiState='busy';status();lookAgain()}})}catch(e){}i.onmidimessage=e=>{if(!e.data||!e.data.length)return;midiSeen++;heardKey=true;if(midiState!=='connected'){midiState='connected';status()}const[s,d1,d2]=e.data,c=s&0xf0;if(c===0x90&&d2>0){held.add(d1);keyDown(d1,'midi',d2)}else if(c===0x80||(c===0x90&&d2===0)){held.delete(d1);keyUp(d1);if(heldFn)heldFn()}else if(c===0xb0&&d1===64){const on=d2>=64;if(on!==pedal){pedal=on;pedalLog.push([performance.now(),on]);if(pedalLog.length>60)pedalLog.shift()}}}});midiOut=null;acc.outputs.forEach(o=>{if(!midiOut&&o.state!=='disconnected'&&!/through/i.test(o.name||''))midiOut=o});midiState=midiIn?'connected':'ready';status()};
     acc.onstatechange=()=>{const was=midiIn;bind();wakeSound(was!==midiIn);if(midiState!=='connected')lookAgain()};bind();
     if(midiState!=='connected')lookAgain();
   }catch(e){midiWhy=String(e&&e.message||e);midiState='blocked';status()}
 }
-function status(){const p=$('#kbd');p.classList.toggle('on',midiState==='connected');p.querySelector('span').textContent=midiState==='connected'?'Keyboard connected':midiState==='busy'?'Piano is busy: tap to try again':'On-screen keys'}
+function status(){const p=$('#kbd');p.classList.toggle('on',midiState==='connected');p.querySelector('span').textContent=midiState==='connected'?'Keyboard connected':midiState==='busy'?'Piano is busy: tap to look again':midiState==='ready'?'No piano found: tap to look':midiState==='blocked'?'Piano not allowed: tap':midiState==='unsupported'?'On-screen keys only':'Looking for the piano…'}
 
 /* ---------- drawings ---------- */
 const SOL={C:60,D:62,E:64,F:65,G:67,A:69,B:71,hC:72};
@@ -3186,7 +3195,7 @@ async function go(where){
   try{
     if(where==='kids')return showKids();
     if(where==='child')return showChild();
-    if(where==='kbd'){const p=$('#kbd').querySelector('span');p.textContent='Looking for the piano…';looks=0;await initMidi();return}
+    if(where==='kbd'){looks=0;tellPiano('Looking for the piano…',0);await Promise.all([initMidi(),sleep(1200)]);tellPiano(whyNoPiano(),9000);return}
     audio();abortAll();
     if(where==='lesson'){view='play';await lesson()}
     if(where==='chords'){view='play';await chords()}
