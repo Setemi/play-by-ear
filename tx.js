@@ -101,7 +101,7 @@ const getRec=async id=>{try{const d=await DB();return await new Promise((res,rej
 const allRec=async()=>{try{const d=await DB();return await new Promise((res,rej)=>{const q=d.transaction('rec').objectStore('rec').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error)})}catch(e){return[]}};
 const delRec=async id=>{const d=await DB();return new Promise((res,rej)=>{const t=d.transaction('rec','readwrite');t.objectStore('rec').delete(id);t.oncomplete=res;t.onerror=()=>rej(t.error)})};
 const fileId=f=>'f'+(f.name||'rec').replace(/[^a-z0-9]/gi,'').slice(0,40)+'-'+(f.size||0);
-window.hasRec=getRec;window.allRec=allRec;window.delRec=delRec;
+window.hasRec=getRec;window.allRec=allRec;window.delRec=delRec;window.putRec=putRec;
 function stopAll(){hush();if(src){src.pause();src=null}const wasAlong=playing==='along';playing=null;fallStop();setKeys(null);if(wasAlong){document.body.classList.remove('fullplay');if(focused&&!FOCUS.includes(view)){focusOn(false);shell(view)}}const ap=document.getElementById('alp');if(ap)ap.textContent='Play along';const am=document.getElementById('alm');if(am)am.hidden=true;if(wasAlong){lit.clear();litL.clear();paint()}if(osmd&&osmd.cursor)try{osmd.cursor.hide()}catch(e){}const b=document.getElementById('txpt');if(b)b.textContent='Play the transcription';const o=document.getElementById('txpo');if(o)o.textContent='Play the original'}
 function page(openId){A=null;stopAll();
  const canTab=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia);
