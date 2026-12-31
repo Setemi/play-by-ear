@@ -184,11 +184,14 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 
 /* ---------- sound ---------- */
+/* the last 120 sound events on this device, with no names in them. sound-check.html shows them when the sound to the piano is lost */
+const sndLog=(()=>{let a=[],t=0;try{a=JSON.parse(localStorage.getItem('snd-log')||'[]')}catch(e){}return x=>{a.push(new Date().toTimeString().slice(0,8)+' '+x);if(a.length>120)a=a.slice(-120);clearTimeout(t);t=setTimeout(()=>{try{localStorage.setItem('snd-log',JSON.stringify(a))}catch(e){}},300)}})();
+sndLog('page opened');
 let ac=null,master=null;
 function audio(need){
   if(!need&&!ac&&viaKeys())return null;
   if(!ac){
-    ac=new (window.AudioContext||window.webkitAudioContext)();
+    ac=new (window.AudioContext||window.webkitAudioContext)();sndLog('engine made '+ac.sampleRate);{const c=ac;c.onstatechange=()=>sndLog('engine '+c.state)}
     const comp=ac.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=3;comp.connect(ac.destination);
     master=ac.createGain();master.gain.value=.55;master.connect(comp);
     const len=ac.sampleRate*2.4,ir=ac.createBuffer(2,len,ac.sampleRate);
@@ -285,7 +288,7 @@ let voiceLog={};
 async function cablePlay(v,hashes){const mine=recTurn;let parts;voiceLog={way:'cable',voice:v,sentences:hashes.length};
   try{parts=await Promise.race([Promise.all(hashes.map(h=>recPcm(v,h))),sleep(6000).then(()=>Promise.reject(new Error('the recording did not load')))])}catch(e){voiceLog.error=String(e&&e.message||'the recording did not load');hashes.forEach(h=>pcmBuf.delete(v+'/'+h));return mine===recTurn?'failed':'stopped'}
   if(mine!==recTurn)return 'stopped';const u=URL.createObjectURL(wavFile(parts,FORMAT)),a=recAudio||(recAudio=new Audio());a.src=u;a.playbackRate={slow:.85,normal:1,quick:1.15}[voicePref.pace]||1;voiceLog.el=a;
-  const out=await new Promise(res=>{let t=0;const end=x=>{clearTimeout(t);a.onended=a.onerror=null;if(recStop===end)recStop=null;res(x)};recStop=end;a.onended=()=>end('done');a.onerror=()=>{voiceLog.error='the tablet could not play the recording';end('failed')};a.onloadedmetadata=()=>{t=setTimeout(()=>end('failed'),(a.duration/a.playbackRate+5)*1000)};a.play().catch(e=>{if(mine!==recTurn)return;voiceLog.error=e.name+': '+e.message;end('failed')})});
+  const out=await new Promise(res=>{let t=0;const end=x=>{clearTimeout(t);a.onended=a.onerror=null;if(recStop===end)recStop=null;res(x)};recStop=end;sndLog('voice starts');a.onended=()=>{sndLog('voice ends '+a.currentTime.toFixed(1));end('done')};a.onerror=()=>{sndLog('voice error');voiceLog.error='the tablet could not play the recording';end('failed')};a.onloadedmetadata=()=>{t=setTimeout(()=>end('failed'),(a.duration/a.playbackRate+5)*1000)};a.play().catch(e=>{if(mine!==recTurn)return;voiceLog.error=e.name+': '+e.message;end('failed')})});
   setTimeout(()=>{URL.revokeObjectURL(u);if(recAudio===a&&a.src===u){a.removeAttribute('src');a.load()}},1500);return out}
 function loadRec(){if(recReady)return recReady;if(!window.fetch||!/^https?:$/.test(location.protocol)||tts)return Promise.resolve();
   return recReady=fetch('voice/list.txt',{cache:'no-cache'}).then(r=>r.ok?r.text():'').catch(()=>'').then(L=>Promise.all(RECV.filter(v=>L.split(/\s+/).includes(v[0])).map(async([id])=>{try{const r=await fetch('voice/'+id+'/index.txt',{cache:'no-cache'});if(!r.ok)return;const t=(await r.text()).trim().split('\n');if(t.length>50&&/^[0-9a-f]+$/.test(t[0]))recIdx[id]=new Set(t)}catch(e){}}))).then(()=>{if(!Object.keys(recIdx).length&&recMiss++<20)recReady=null})}
@@ -434,10 +437,10 @@ document.addEventListener('pointerdown',e=>{const k=e.target.closest('[data-m]')
 ['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev,e=>{if(ptrKey.has(e.pointerId)){held.delete(ptrKey.get(e.pointerId));keyUp(ptrKey.get(e.pointerId));ptrKey.delete(e.pointerId);if(heldFn)heldFn()}}));
 /* when the cable goes in or out, Android moves the sound to another speaker. The old sound engine stays silent, so a new one is made for the next sound */
 const wakeSound=(moved)=>{try{if(!ac)return;if(moved===true){const old=ac;ac=null;master=null;setTimeout(()=>old.close().catch(()=>{}),50)}else if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}};
-try{navigator.mediaDevices&&navigator.mediaDevices.addEventListener('devicechange',()=>wakeSound(true))}catch(e){}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();sleepSound();midiTurn++;clearTimeout(lookT);dropPiano();midiState='none';status()}else{wakeSound();looks=0;initMidi()}});
+try{navigator.mediaDevices&&navigator.mediaDevices.addEventListener('devicechange',()=>{sndLog('sound devices changed');wakeSound(true)})}catch(e){}
+document.addEventListener('visibilitychange',()=>{sndLog(document.hidden?'page hidden':'page shown');if(document.hidden){hush();sleepSound();midiTurn++;clearTimeout(lookT);dropPiano();midiState='none';status()}else{wakeSound();looks=0;initMidi()}});
 let midiFrame=null,midiTurn=0;
-function dropPiano(){stopPiano();try{midiOut&&midiOut.send([0xb0,123,0])}catch(e){}if(midiFrame){midiFrame.remove();midiFrame=null}midiAcc=null;held.clear();midiIn=0;midiOut=null}
+function dropPiano(){sndLog('piano let go');stopPiano();try{midiOut&&midiOut.send([0xb0,123,0])}catch(e){}if(midiFrame){midiFrame.remove();midiFrame=null}midiAcc=null;held.clear();midiIn=0;midiOut=null}
 async function askMidi(){if(midiFrame||midiTurn===1&&document.referrer.startsWith(location.origin)){dropPiano();await sleep(900)}
   const f=document.createElement('iframe');f.hidden=true;f.setAttribute('allow','midi');f.title='';document.body.append(f);midiFrame=f;
   try{return await f.contentWindow.navigator.requestMIDIAccess()}catch(e){if(midiFrame===f){f.remove();midiFrame=null}return navigator.requestMIDIAccess()}}
@@ -451,7 +454,7 @@ const whyNoPiano=()=>({connected:'The piano is connected'+(midiName?' as '+midiN
 async function initMidi(){
   if(!navigator.requestMIDIAccess){midiState='unsupported';status();return}
   try{
-    const mine=++midiTurn,acc=await askMidi();if(mine!==midiTurn)return;portList=[...acc.inputs.values()].map(i=>(i.name||'a port without a name')+' ('+i.state+')').join(', ');
+    const mine=++midiTurn;sndLog('piano asked');const acc=await askMidi();if(mine!==midiTurn)return;sndLog('piano list: '+acc.inputs.size+' in, '+acc.outputs.size+' out');portList=[...acc.inputs.values()].map(i=>(i.name||'a port without a name')+' ('+i.state+')').join(', ');
     if(midiAcc&&midiAcc!==acc){midiAcc.onstatechange=null;midiAcc.inputs.forEach(i=>{i.onmidimessage=null})}midiAcc=acc;
     const bind=()=>{midiIn=0;held.clear();pedal=false;acc.inputs.forEach(i=>{if(i.state==='disconnected'||/through/i.test(i.name||''))return;midiIn++;midiName=i.name||'a keyboard';try{const o=i.open&&i.open();if(o&&o.catch)o.catch(e=>{midiWhy=String(e&&e.message||e);if(!heardKey){midiState='busy';status();lookAgain()}})}catch(e){}i.onmidimessage=e=>{if(!e.data||!e.data.length)return;midiSeen++;heardKey=true;if(midiState!=='connected'){midiState='connected';status()}const[s,d1,d2]=e.data,c=s&0xf0;if(c===0x90&&d2>0){held.add(d1);keyDown(d1,'midi',d2)}else if(c===0x80||(c===0x90&&d2===0)){held.delete(d1);keyUp(d1);if(heldFn)heldFn()}else if(c===0xb0&&d1===64){const on=d2>=64;if(on!==pedal){pedal=on;pedalLog.push([performance.now(),on]);if(pedalLog.length>60)pedalLog.shift()}}}});midiOut=null;acc.outputs.forEach(o=>{if(!midiOut&&o.state!=='disconnected'&&!/through/i.test(o.name||''))midiOut=o});midiState=midiIn?'connected':'ready';status()};
     acc.onstatechange=()=>{const was=midiIn;bind();wakeSound(was!==midiIn);if(midiState!=='connected')lookAgain()};bind();
