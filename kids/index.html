@@ -66,6 +66,19 @@ h2{font-size:24px;margin:0 0 10px;line-height:1.2}
 .choice .tx{padding:20px 26px 24px;display:grid;gap:4px}
 .choice .t1{font-size:30px;font-weight:700;line-height:1.1}
 .choice .t2{color:var(--mute);font-size:16px}
+/* the child's place */
+.kid{gap:14px}.kid .hd{display:flex;align-items:center;gap:18px}
+.kid .ini{flex:none}.kid .lab,.place .lab{font-size:16px;font-weight:700;color:var(--lead)}
+.kid .ttl{font-size:24px;font-weight:700;line-height:1.2}
+.meter{height:10px;border-radius:10px;background:var(--bg);border:1.5px solid var(--line);overflow:hidden}.meter i{display:block;height:100%;background:var(--lead)}
+.place{width:100%;border:3px solid var(--lead);border-radius:32px;background:var(--bg);padding:22px 28px;display:flex;align-items:center;justify-content:space-between;gap:18px 28px;flex-wrap:wrap;text-align:left}
+.place>span{display:grid;gap:4px;flex:1 1 340px}.place .ttl{font-size:clamp(26px,3.6vw,36px);font-weight:700;line-height:1.12}.place .det{color:var(--mute);font-size:17px}
+.place .big{display:inline-block}
+.key4{display:flex;flex-wrap:wrap;gap:6px 22px;justify-content:center;color:var(--mute);font-size:16px}.key4 span{display:inline-flex;align-items:center;gap:8px}
+.key4 svg,.lrow svg{width:26px;height:26px;flex:none;display:block}
+.lrow{display:flex;align-items:center;gap:14px;padding:11px 4px;border-bottom:1px solid var(--line);font-size:20px;text-align:left}.lrow svg{width:36px;height:36px}
+.lrow b{flex:1}.lrow.later b{font-weight:400;color:var(--mute)}.lrow em{font-style:normal;font-size:16px;color:var(--mute);text-align:right}.lrow.now em{color:var(--lead);font-weight:700}
+.stg{width:100%}.stg h2{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 4px}.stg h2 span{flex:1}.stg h2 small{flex:none;font-size:16px;font-weight:400;color:var(--mute);white-space:nowrap}
 /* keyboard */
 .kbm{display:block;width:100%;height:clamp(26px,4.6vh,38px);margin:0 0 -4px;cursor:pointer;touch-action:none}
 .kbw{width:100%;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:6px;scrollbar-width:thin}
@@ -2120,7 +2133,7 @@ Object.assign(L,{
    async together(){
    q('Name it with me.',kb(21,108));for(const [m,t,c] of [[45,'Look at the lit key. It is between the last two black keys of a group of three. What is it called? Say its name out loud.','That key is A. A sits between the last two black keys of the group of three.'],[95,'Look at this lit key. It is just to the right of a group of three black keys. What is it called? Say its name out loud.','That key is B. B is just to the right of the three black keys.']]){centerKb(m);hint(x=>x===m);note(m,0,.9);setPr('What is this key called?');await say(t);await nap(2000);await fbSay(c,500);setFb('')}
    hint(()=>false);await say('Now find some keys on both sides of the piano.');await askKey(7,'find','lesson','low');await askKey(4,'find','lesson','high')},
-   async q(rev,i){if(!(i>0))this.seq=shuffle(WPC);const pc=i<7&&!rev?this.seq[i]:pickKey(WPC,this.last);this.last=pc;const ok=await askKey(pc,i%2?'find':'name','lesson');if(!ok)miss('2.6',letterOf(pc));return ok},
+   async q(rev,i){if(!(i>0)||!this.seq)this.seq=shuffle(WPC);const pc=i<7&&!rev?this.seq[i]:pickKey(WPC,this.last);this.last=pc;const ok=await askKey(pc,i%2?'find':'name','lesson');if(!ok)miss('2.6',letterOf(pc));return ok},
    done(r){return r>=9&&WPC.every(p=>keySure(K(),p))}},
  '4.6':{name:'Name any black key',strand:'Keys',after:'4.3',async intro(){
    q('Name any black key.',kb(48,84));centerKb(66);
@@ -2132,7 +2145,7 @@ Object.assign(L,{
      await say((m===66?'Now we do it together. ':'Now look at this one. ')+'Look at the lit black key. Play the white key just to its '+d+'.');await findExact(m+(k==='sharp'?-1:1),w,'We want the white key just to the '+d+' of the lit key.');
      hint(x=>x===m);await fbSay('That white key is '+w+'. The black key is just to the '+(k==='sharp'?'right':'left')+' of it, so the black key is '+w+' '+k+'.',400)}
    hint(()=>false);await say('Now find one on your own.');await askKey(1,'find','lesson',null)},
-   async q(rev,i){if(!(i>0))this.seq=shuffle(BPC);const pc=i<5&&!rev?this.seq[i]:pickKey(BPC,this.last);this.last=pc;const ok=await askKey(pc,i%2?'find':'name','lesson');if(!ok)miss('4.6',BK[pc][0]);return ok},
+   async q(rev,i){if(!(i>0)||!this.seq)this.seq=shuffle(BPC);const pc=i<5&&!rev?this.seq[i]:pickKey(BPC,this.last);this.last=pc;const ok=await askKey(pc,i%2?'find':'name','lesson');if(!ok)miss('4.6',BK[pc][0]);return ok},
    done(r){return r>=9&&BPC.every(p=>keySure(K(),p))}}
 });
 const shuffle=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=rnd(0,i);[b[i],b[j]]=[b[j],b[i]]}return b};
@@ -2231,7 +2244,7 @@ Object.assign(L,{
    hint(()=>false);nameKeys(false,()=>false);await show('Now the names are covered.',0,'Now I have covered the names. Use the white keys to work out each name.');
    for(const pc of shuffle(BPC)){const w=BK[pc][0];setPr('Play '+short(w)+'.');await say('Play '+w+'.');await findKey(pc,w,()=>whereK(pc,w))}},
    async q(rev,i){
-   if(!(i>0))this.seq=shuffle(BPC);
+   if(!(i>0)||!this.seq)this.seq=shuffle(BPC);
    if(i%3===2){const m=60+rnd(0,10),n=m+1,nm=x=>BLACK.has(x%12)?BK[x%12][0]:letterOf(x%12),A=nm(n),o=shuffle([A,...shuffle([...SHARPS,...LETTER].filter(x=>x!==A&&x!==nm(m))).slice(0,3)]);
      q('Which key comes next?',kb(48,84)+'<div class="answers">'+o.map(x=>'<button class="ans" style="min-width:96px;min-height:72px;padding:8px 14px" data-v="'+x+'"><span>'+x+'</span></button>').join('')+'</div>');centerKb(m);hint(x=>x===m);note(m,0,.7);await say('The lit key is '+nm(m)+'. What is the very next key to the right, black or white?');
      let v=await tap(),ok=v===A;if(!ok){miss('2.9','the key after '+nm(m));v=await secondTry(null,'That is not quite right. Look just to the right of the lit key. Is there a black key, or does the next white key come straight away? Now it is your turn to try again.')}
@@ -2694,10 +2707,22 @@ for(const id of ['5.1','5.2','5.3','5.4','5.5','6.1','6.2','6.3','6.4','6.5','6.
 COURSE.forEach((c,i)=>{const ids=[...c.steps.flat(),...(c.extra||[])];STAGES[i+1]={name:c.name,phases:c.steps,listen:c.listen,ear:ids.filter(x=>L[x].strand==='Ear'),kr:ids.filter(x=>L[x].strand!=='Ear')}});
 const pathOf=n=>{const S=STAGES[n],a=S.phases.flat();return [...a,...[...S.ear,...S.kr].filter(i=>!a.includes(i)&&(ready(i)||did(i)))]};
 const PICON={Ear:'<path d="M-6 6q-3-17 7-18 9 0 8 9-1 5-5 7-4 2-3 6 0 4-4 4" fill="none" stroke-width="3" stroke-linecap="round"/>',Keys:'<path d="M-12-9h24v19h-24zM-4-9v19M4-9v19" fill="none" stroke-width="2.6"/>',Reading:'<path d="M-13-6h26M-13 1h26M-13 8h26" fill="none" stroke-width="2.4"/><ellipse cx="2" cy="1" rx="5" ry="4" stroke="none" class="f"/>'};
-function pathSvg(n,now){const ids=pathOf(n),per=6,rows=Math.ceil(ids.length/per),X=i=>{const r=Math.floor(i/per),c=i%per;return 60+(r%2?per-1-c:c)*116},Y=i=>52+Math.floor(i/per)*96;
-  let h='<svg viewBox="0 0 700 '+(rows*96+10)+'" style="width:100%;max-width:760px" role="img" aria-label="your path"><path d="M'+ids.map((_,i)=>X(i)+' '+Y(i)).join('L')+'" fill="none" stroke="var(--line)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>';
-  ids.forEach((id,i)=>{const ok=did(id),cur=now.includes(id),col=ok?'#fff':cur?'var(--lead)':'var(--mute)';
-    h+='<g transform="translate('+X(i)+' '+Y(i)+')"><circle r="'+(cur?36:30)+'" fill="'+(ok?'var(--lead)':'var(--bg)')+'" stroke="'+(cur||ok?'var(--lead)':'var(--line)')+'" stroke-width="'+(cur?6:3)+'"/><g stroke="'+col+'" fill="'+col+'">'+(ok?'<path d="M-12 1l8 9 16-19" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>':PICON[L[id].strand]||PICON.Keys)+'</g></g>'});
+/* the four kinds of circle: done, started, next, later */
+const started=id=>{const x=K().lessons[id];return !did(id)&&!!x&&((x.intros||0)>0||Object.keys(x.log||{}).length>0)};
+function circle(id,cur,r){const ok=did(id),half=started(id),col=ok?'#fff':cur||half?'var(--lead)':'var(--mute)';
+  return '<circle r="'+(cur?r+5:r)+'" fill="'+(ok?'var(--lead)':half?'color-mix(in srgb,var(--lead) 18%,var(--bg))':'var(--bg)')+'" stroke="'+(cur||ok||half?'var(--lead)':'var(--line)')+'" stroke-width="'+(cur?6:3)+'"/>'+(cur&&ok?'<circle r="'+(r-1)+'" fill="none" stroke="var(--bg)" stroke-width="3"/>':'')+'<g stroke="'+col+'" fill="'+col+'">'+(ok?'<path d="M-12 1l8 9 16-19" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>':PICON[L[id].strand]||PICON.Keys)+'</g>'}
+const mini=(id,cur)=>'<svg viewBox="-40 -40 80 80" aria-hidden="true">'+circle(id,cur,30)+'</svg>';
+const dotKey=(f,st,w,t,tick)=>'<span><svg viewBox="-40 -40 80 80" aria-hidden="true"><circle r="'+(w>5?33:30)+'" fill="'+f+'" stroke="'+st+'" stroke-width="'+w+'"/>'+(tick?'<path d="M-12 1l8 9 16-19" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>':'')+'</svg>'+t+'</span>';
+const pathKey=()=>'<div class="key4">'+dotKey('var(--lead)','var(--lead)',4,'Done',true)+dotKey('color-mix(in srgb,var(--lead) 18%,var(--bg))','var(--lead)',4,'Started')+dotKey('var(--bg)','var(--lead)',10,'Next')+dotKey('var(--bg)','var(--line)',4,'Later')+'</div>';
+/* a name in short lines, to fit under its circle */
+const inLines=t=>t.split(' ').reduce((a,w)=>{const l=a[a.length-1];if(l&&(l+' '+w).length<=14)a[a.length-1]=l+' '+w;else a.push(w);return a},[]);
+/* what comes next: the rest of the lesson that is open, or the two lessons of the next one */
+function nowIds(){const p=resumeAt();if(p)return p.at==='ear'?[p.ear]:p.at==='end'?[]:p.f?[p.kr]:[p.kr,p.ear];const t=todays();return Object.keys(K().lessons).some(seenIntro)?[t.kr,t.ear]:[t.kr]}
+function pathSvg(n,now){const ids=pathOf(n),per=6,rows=Math.ceil(ids.length/per),X=i=>{const r=Math.floor(i/per),c=i%per;return 60+(r%2?per-1-c:c)*116},RH=132,Y=i=>44+Math.floor(i/per)*RH;
+  const say=ids.map(id=>L[id].name+': '+(did(id)?'done':started(id)?'started':now.includes(id)?'next':'later')).join('. ');
+  let h='<svg viewBox="0 0 700 '+(rows*RH)+'" style="width:100%;max-width:820px" role="img" aria-label="Your path. '+esc(say)+'"><path d="M'+ids.map((_,i)=>X(i)+' '+Y(i)).join('L')+'" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>';
+  ids.forEach((id,i)=>{const cur=now.includes(id),turn=i%per===per-1&&i<ids.length-1,T=inLines(L[id].name);
+    h+='<g transform="translate('+X(i)+' '+Y(i)+')">'+circle(id,cur,30)+(turn?'<rect x="-14" y="38" width="28" height="'+(T.length*16+8)+'" fill="var(--bg)"/>':'')+T.map((l,j)=>'<text y="'+(54+j*16)+'" text-anchor="middle" style="font:'+(cur?700:400)+' 14.5px Andika,sans-serif;fill:'+(cur?'var(--lead)':did(id)||started(id)?'var(--ink)':'var(--mute)')+'">'+esc(l)+'</text>').join('')+'</g>'});
   return h+'</svg>'}
 const stagesSvg=()=>'<svg viewBox="0 0 700 70" style="width:100%;max-width:560px" role="img" aria-label="seven stages"><path d="M40 35H640" stroke="var(--line)" stroke-width="8"/>'+COURSE.map((_,i)=>{const n=i+1,c=STG();return '<circle cx="'+(40+i*100)+'" cy="35" r="'+(n===c?28:22)+'" fill="'+(n<c?'var(--lead)':'var(--bg)')+'" stroke="'+(n<=c?'var(--lead)':'var(--line)')+'" stroke-width="'+(n===c?6:3)+'"/><text x="'+(40+i*100)+'" y="43" text-anchor="middle" style="font:700 24px Andika,sans-serif;fill:'+(n<c?'#fff':n===c?'var(--lead)':'var(--mute)')+'">'+n+'</text>'}).join('')+'</svg>';
 const canOpen=i=>ready(i)&&(!L[i].open||L[i].open())&&(!L[i].after||did(L[i].after))&&(i!=='6.5'||seenIntro('6.3'))&&(i!=='2.4'||seenIntro('2.3')||(K().lessons['2.3']&&K().lessons['2.3'].group===2));
@@ -2713,9 +2738,9 @@ function todays(){
   const old=()=>dueList([]).find(i=>L[i].strand==='Ear')||'1.1';
   return {kr:owedNow(false)||pickLesson(fit(S.kr)),ear:owedNow(true)||(ears.length?pickLesson(ears):old())}}
 async function showPath(){
-  const t=todays(),ids=pathOf(STG()),n=ids.filter(did).length;
-  main.innerHTML='<div class="scr"><h1>Your path</h1>'+stagesSvg()+'<div id="pic" style="width:100%;display:grid;justify-items:center">'+pathSvg(STG(),[t.ear,t.kr])+'</div><button class="big" data-v="go">Today’s lesson</button><button class="again" data-v="back">Back</button></div>';
-  say('This is your path. You are on stage '+NUMW[STG()]+'. '+(n?'You have passed '+(NUMW[n]||n)+(n===1?' lesson':' lessons')+' here.':'Every circle is a lesson.')+' The circles with a thick blue ring are for today.').catch(()=>{});
+  const ids=pathOf(STG()),n=ids.filter(did).length,open=resumeAt();
+  main.innerHTML='<div class="scr"><h1>Your path</h1>'+stagesSvg()+'<div id="pic" style="width:100%;display:grid;justify-items:center">'+pathSvg(STG(),nowIds())+'</div>'+pathKey()+'<button class="big" data-v="go">'+(open?'Carry on':'Today’s lesson')+'</button><button class="again" data-v="back">Back</button></div>';
+  say('This is your path. You are on stage '+NUMW[STG()]+'. '+(n?'You have passed '+(NUMW[n]||n)+(n===1?' lesson':' lessons')+' here.':'Every circle is a lesson.')+' The circles with a thick blue ring are next.').catch(()=>{});
   const v=await tap();hush();return v}
 /* after a round: did this pass the lesson for the first time? */
 async function checkDone(id,was,r){if(did(id)&&!was){const t=todays();main.innerHTML='<div class="scr"><h1>You passed this lesson.</h1><div style="width:100%;display:grid;justify-items:center">'+pathSvg(STG(),[])+'</div></div>';
@@ -2728,6 +2753,16 @@ function dueList(skip){return Object.keys(L).filter(i=>did(i)&&ready(i)&&!skip.i
 function reviewed(id,ok){const st=lst(id),iv=(st.rv&&st.rv.iv)||2;st.rv={d:today(),iv:ok?Math.min(32,iv*2):2}}
 /* lessons that need the real piano, or the pedal, join in only when it is there */
 const ready=id=>{const D=L[id];if(D.needs==='thumb')return ['first','full'].includes(store.fam.thumb);return !D.needs||(real()&&(D.needs!=='pedal'||store.fam.pedal==='yes'))};
+/* K().now is the lesson that is open: {kr, ear, at: the part, n: parts finished, f: first day, s: how much was taught, q: questions finished, r: right answers, d: the last day it was played}.
+   It is written after every question, so nothing is lost when the page is closed. */
+const withKid=(id,f)=>{const o=kid;kid=id;try{return f()}finally{kid=o}};
+const PARTS=['open','review','kr','ear','end'];
+const mark=o=>{K().now={...(K().now||{}),...o,d:today()};touch('kids/'+kid)};
+/* the place to carry on from, or nothing. On a new day a lesson with only its last part left (a song or a tune) counts as finished on the day it was played. */
+function resumeAt(){const n=K().now;if(!n)return null;
+  if(!L[n.kr]||!L[n.ear]||!PARTS.includes(n.at)||(n.f&&!n.s&&!n.q)){K().now=null;return null}
+  if(n.at==='end'&&n.d!==today()){const D=K().days,x=D[n.d]||(D[n.d]={l:0,m:0,c:0});x.l=1;K().now=null;touch('kids/'+kid);return null}
+  return n}
 const did=id=>{const x=K().lessons[id];return !!(x&&((x.d8||[]).length||x.mastered))};
 async function everyC(){
   const need=store.fam.keys==88?8:store.fam.keys==49?5:6,firstC=Math.ceil(kRange()[0]/12)*12;
@@ -2742,9 +2777,9 @@ async function everyC(){
   if(res){await fbSay('You found every C in '+numWord(secs)+(secs===1?' second.':' seconds.'),600);return true}
   miss('1.3','every C in time');hint(m=>m%12===0);await fbSay('Here are all the Cs. We will try again next time.',800);return false;
 }
-async function round(id,n=L[id].n||10){
-  const D=L[id];qn=n;let r=0;
-  for(qi=0;qi<n;qi++){const rec=D.unit==='tune'&&qi===n-1;if(rec)startRec(D.name);try{if(await D.q(false,qi))r++}finally{if(rec)stopRec()}}
+async function round(id,n=L[id].n||10,keep=false){
+  const D=L[id],P=keep&&K().now||{};qn=n;let r=P.r||0;
+  for(qi=P.q||0;qi<n;qi++){const rec=D.unit==='tune'&&qi===n-1;if(rec)startRec(D.name);try{if(await D.q(false,qi))r++}finally{if(rec)stopRec()}if(keep)mark({q:qi+1,r})}
   qn=0;const st=lst(id);if(r>=Math.ceil(.8*n))st.okLv=lvTag(st);
   const pass=D.done?D.done(r):(id==='1.3'?r>=9&&(st.lastRun||99)<=10:r>=9);
   const d=today();st.log[d]=Math.max(st.log[d]||0,r);if(r>=Math.ceil(.8*n)){st.d8=st.d8||[];if(!st.d8.includes(d))st.d8.push(d)}
@@ -2993,16 +3028,19 @@ function dayRec(){const D=K().days,d=today();return D[d]||(D[d]={l:0,m:0,c:0})}
 function pickLesson(ids){const open=ids.filter(i=>!(K().lessons[i]&&K().lessons[i].mastered)),pool=open.length?open:ids;const n=Object.values(K().days).filter(x=>x.l).length;return pool[n%pool.length]}
 const lvTag=st=>[st.group||1,st.lvl||1,!!st.rest,!!st.moved].join();
 let partN=0;
-let firstDay=false;
-async function partCard(i,title,line,id){if(i)i=partN=i===1?1:partN+1;
-  const D=id&&L[id],hasT=D&&D.together;
-  main.innerHTML='<div class="scr"><div class="part">'+(i&&!firstDay?'<div class="n">Part '+i+'</div>':'')+'<h1>'+esc(title)+'</h1><p class="sub">'+(firstDay?'Today you will learn the names of the white keys.':(D&&WHY[id]?esc(WHY[id])+'<br>':'')+esc(line))+'</p><div class="row"><button class="big" data-v="go">Begin</button>'+(D&&D.intro&&!firstDay?'<button class="big alt" data-v="show">Show me how</button>':'')+(hasT&&!firstDay?'<button class="big alt" data-v="together">Practise with me</button>':'')+'</div></div></div>';
-  const tp=tap();say(firstDay?'Today you will learn the names of the white keys. Press begin when you are ready.':(i?'Part '+['','one','two','three','four','five'][i]+' is called ':'This game is called ')+title+(/[?!]$/.test(title)?' ':'. ')+(D&&WHY[id]&&(lst(id).intros||0)<3?WHY[id]+' ':'')+line+" Press begin when you're ready.").catch(()=>{});const v=await tp;hush();audio();
+let firstDay=false,comeBack=false;
+async function partCard(i,title,line,id,keep){if(i)i=partN=i===1?1:partN+1;
+  const D=id&&L[id],hasT=D&&D.together,P=keep&&K().now||{},was=comeBack,q0=P.q||0,s0=P.s||0;comeBack=false;
+  if(q0)line='You have finished '+(NUMW[q0]||q0)+' of '+qCount(id)+'.';
+  main.innerHTML='<div class="scr"><div class="part">'+(i&&!firstDay?'<div class="n">Part '+i+'</div>':'')+'<h1>'+esc(title)+'</h1><p class="sub">'+(was?'Welcome back. You stopped here.<br>':'')+(firstDay&&!was?'Today you will learn the names of the white keys.':(D&&WHY[id]?esc(WHY[id])+'<br>':'')+esc(line))+'</p><div class="row"><button class="big" data-v="go">Begin</button>'+(D&&D.intro&&!firstDay?'<button class="big alt" data-v="show">Show me how</button>':'')+(hasT&&!firstDay?'<button class="big alt" data-v="together">Practise with me</button>':'')+'</div></div></div>';
+  const tp=tap();say(was?'Welcome back. We will carry on from the place where you stopped. '+(i&&!firstDay?'Part '+['','one','two','three','four','five'][i]+' is called '+title+(/[?!]$/.test(title)?' ':'. '):'')+'Press begin when you are ready.':firstDay?'Today you will learn the names of the white keys. Press begin when you are ready.':(i?'Part '+['','one','two','three','four','five'][i]+' is called ':'This game is called ')+title+(/[?!]$/.test(title)?' ':'. ')+(D&&WHY[id]&&(lst(id).intros||0)<3?WHY[id]+' ':'')+line+" Press begin when you're ready.").catch(()=>{});const v=await tp;hush();audio();
   if(!D)return;
   const st=lst(id);let ran=false;
-  if(D.intro&&(v==='show'||(st.intros||0)<3)){qn=0;await D.intro();st.intros=(st.intros||0)+1;touch('kids/'+kid);ran=true}
-  if(hasT&&(v==='together'||v==='show'||!(st.d8&&st.d8.length)||(st.okLv&&st.okLv!==lvTag(st)))){qn=0;await D.together();st.tog=(st.tog||0)+1;touch('kids/'+kid);ran=true}
-  if(ran){const nq=qCount(id),nq2=L[id].unit==='loop'?'Now you will play '+nq:L[id].unit==='tune'?'Now you will read '+nq:'Now I will ask you '+nq;main.innerHTML='<div class="scr"><div class="part"><h1>Now '+nq+'.</h1><button class="big" data-v="go">Begin</button></div></div>';const t2=tap();say('Well done. You practised carefully. '+nq2+' on your own. Press begin when you are ready.').catch(()=>{});await t2;hush()}
+  if(D.intro&&(v==='show'||(!s0&&!q0&&(st.intros||0)<3))){qn=0;await D.intro();st.intros=(st.intros||0)+1;touch('kids/'+kid);ran=true}
+  if(keep&&s0<1)mark({s:1});
+  if(hasT&&(v==='together'||v==='show'||(s0<2&&!q0&&(!(st.d8&&st.d8.length)||(st.okLv&&st.okLv!==lvTag(st)))))){qn=0;await D.together();st.tog=(st.tog||0)+1;touch('kids/'+kid);ran=true}
+  if(keep&&s0<2)mark({s:2});
+  if(ran){const nq=qCount(id),nq2=L[id].unit==='loop'?'Now you will play '+nq:L[id].unit==='tune'?'Now you will read '+nq:'Now I will ask you '+nq;main.innerHTML='<div class="scr"><div class="part"><h1>'+(q0?'Now the next question.':'Now '+nq+'.')+'</h1><button class="big" data-v="go">Begin</button></div></div>';const t2=tap();say('Well done. You practised carefully. '+(q0?'':nq2+' on your own. ')+'Press begin when you are ready.').catch(()=>{});await t2;hush()}
 }
 function chordOf(ms){const pcs=[...new Set(ms.map(m=>m%12))];if(pcs.length!==3)return null;for(const r of pcs){const iv=pcs.map(x=>(x-r+12)%12).sort((a,b)=>a-b).join();if(iv==='0,4,7')return {r,q:'major'};if(iv==='0,3,7')return {r,q:'minor'}}return null}
 function whereOn(m){return m>=72?'It is high, on the right side of the piano':m<=55?'It is low, on the left side of the piano':'It is in the middle of the piano'}
@@ -3087,22 +3125,24 @@ async function opening(){
   q('Now play it.',signs(pat)+kb(48,84));centerKb(64);await say('Now play the same song on the piano. Use the black keys to find each key.');
   for(let k=0;k<pat.length;k++){const l=pat[k];setPr((k?'Now find ':'Find ')+l+'.');await say((k?'Now find ':'First, find ')+l+'. It is '+PLACE[l]+'.');await findKey(LPC[l],l,()=>WHERE[l]);$('#sg'+k)?.classList.add('done')}
   hint(()=>false);await fbSay('That is right. You played our song.',200)}
-async function lesson(){
-  const t0=Date.now();moveOn();
-  const fresh=!Object.keys(K().lessons).some(seenIntro);
-  firstDay=fresh;partN=0;
-  if(!fresh&&await showPath()==='back')return showChild();
-  const {ear,kr}=todays();
-  if(!fresh)await opening();
+async function lesson(seen){
+  const t0=Date.now(),back=resumeAt(),at=back?PARTS.indexOf(back.at):0;if(!back)moveOn();
+  const fresh=back?!!back.f:!Object.keys(K().lessons).some(seenIntro);
+  const close=()=>{const dr=dayRec();dr.l=1;dr.m+=Math.max(1,Math.round((Date.now()-t0)/60000));const ks=Object.keys(K().days).sort();while(ks.length>150)delete K().days[ks.shift()];K().now=null;touch('kids/'+kid)};
+  firstDay=fresh;partN=back?back.n||0:0;comeBack=!!back;
+  if(!fresh&&!back&&!seen&&await showPath()==='back')return showChild();
+  const {ear,kr}=back||todays();
+  if(!fresh&&!back)await opening();
   const due=dueList([ear,kr]);
   const dk=drillSet(),keysToo=dk.length>=3&&seenIntro('2.3');
-  if(due.length||keysToo){
-    await partCard(2,'Quick review','Five questions you already know.');let lk=-1;
+  if(at<2&&(due.length||keysToo)){
+    mark({kr,ear,at:'review',n:partN,f:fresh,s:0,q:0,r:0});await partCard(2,'Quick review','Five questions you already know.');let lk=-1;
     qn=5;for(qi=0;qi<5;qi++){if(keysToo&&(qi<2||!due.length)){lk=pickKey(dk,lk);await askKey(lk,qi%2?'find':'name','drill')}else{const id=due[(qi-(keysToo?2:0))%due.length];reviewed(id,await L[id].q(true,qi))}}qn=0;
   }
-  const wasK=did(kr);await partCard(3,L[kr].name,qLine(kr),kr);const rK=await round(kr);firstDay=false;await checkDone(kr,wasK,rK);
+  if(at<3){if(!back||at<2)mark({kr,ear,at:'kr',n:partN,f:fresh,s:0,q:0,r:0});
+  const wasK=did(kr);await partCard(3,L[kr].name,qLine(kr),kr,true);const rK=await round(kr,undefined,true);firstDay=false;if(fresh)close();else mark({at:'ear',n:partN,s:0,q:0,r:0});await checkDone(kr,wasK,rK)}
   if(!fresh){
-  const wasE=did(ear);await partCard(4,L[ear].name,qLine(ear),ear);const rE=await round(ear);await checkDone(ear,wasE,rE);
+  if(at<4){const wasE=did(ear);await partCard(4,L[ear].name,qLine(ear),ear,true);const rE=await round(ear,undefined,true);mark({at:'end',n:partN,s:0,q:0,r:0});await checkDone(ear,wasE,rE)}
   const nDays=Object.values(K().days).filter(x=>x.l).length,duoOk=did('4.5'),songDay=nDays%(duoOk?3:2)===0;
   const learn=songToday(),LN={sing:'Learn a song',play:'Play a song',read:'Read a song',two:'A song with two hands'};
   if(learn&&nDays%2===0){await partCard(5,LN[learn[1]],'The song is '+learn[0].title+'.');await SONGRUN[learn[1]](learn[0])}else if(duoOk&&nDays%3===2){await partCard(5,'Play a duet','You will play a tune, and I will play the chords.');await duet()}else if(songDay&&SONGS.some(songOk)){await partCard(5,'Song time','You will hear a little piece of a song you know.');await songTime()}else{
@@ -3111,10 +3151,8 @@ async function lesson(){
   q('Make your own tune.','<div class="bar"><i id="pb"></i></div>'+kb(48,84),'<button class="again" data-v="end">Finish</button>');centerKb(66);let t0=null,t1=null;const tuneKey=m=>{const pc=m%12;return !BLACK.has(pc)?keyName(m):!seenIntro('2.9')?'a black key':BK[pc].slice(0,did('4.6')?2:1).map(short).join(' or ')};listener=m=>{if(t0===null)t0=m;t1=m;setPr(tuneKey(m).replace(/^a (.*)/,'This is a $1.'))};say('Now make up your own tune. Use the keys that you know, such as '+own+'. Start on C, the home note, and finish on C too, so that your tune feels finished. The screen will show the name of each key that you play.').catch(()=>{});
   setTimeout(()=>{const b=$('#pb');if(b){b.style.transitionDuration='60s';b.style.width='100%'}},50);
   startRec('My own tune');try{await Promise.race([tap(),nap(60000)])}finally{listener=null;stopRec()}
-  if(t0!==null)await fbSay(t0%12===0&&t1%12===0?'Your tune started on C and finished on C, so it sounds finished.':t1%12===0?'Your tune finished on C, so it sounds finished.':'That was your own tune. Next time, try to finish on C.',400)}}
-  const dr=dayRec();dr.l=1;dr.m+=Math.max(1,Math.round((Date.now()-t0)/60000));
-  const ks=Object.keys(K().days).sort();while(ks.length>150)delete K().days[ks.shift()];
-  touch('kids/'+kid);
+  if(t0!==null)await fbSay(t0%12===0&&t1%12===0?'Your tune started on C and finished on C, so it sounds finished.':t1%12===0?'Your tune finished on C, so it sounds finished.':'That was your own tune. Next time, try to finish on C.',400)}
+  close()}
   main.innerHTML='<div class="scr"><div class="part"><h1>That’s today’s lesson.</h1><p class="sub">See you tomorrow, '+esc(nameOf(kid))+'.</p><button class="big alt" data-go="child">Done</button></div></div>';
   const next=moveOn();await say(fresh?'Today you learned the names of three white keys: C, D and E. Show them to someone at home on your piano. See you tomorrow.':'That is the end of today’s lesson. '+(next?'You have finished a whole stage of your path, so a new one starts tomorrow. Well done.':'You listened beautifully.')+' See you tomorrow.');
 }
@@ -3158,22 +3196,47 @@ async function chords(){
   main.innerHTML='<div class="scr"><div class="part"><h1>That’s all for now.</h1><p class="sub">'+r+' of '+N+(added?'. A new chord next time: '+added+'.':'.')+'</p><button class="big alt" data-go="child">Done</button></div></div>';
 }
 
+/* ---------- the child's place, in words ---------- */
+const dayWord=d=>{if(!/^\d{4}-\d\d-\d\d$/.test(d||''))return '';const g=dayGap(d);return g<=0?'today':g===1?'yesterday':new Date(d+'T12:00').toLocaleDateString('en-GB',g<7?{weekday:'long'}:{day:'numeric',month:'long'})};
+const Cap=t=>t?t[0].toUpperCase()+t.slice(1):t;
+/* which lessons were played on which day, newest first: [day, [[lesson, right answers]]] */
+function history(k){const H={};for(const id of ORDER)for(const [d,r] of Object.entries((k.lessons[id]||{}).log||{}))(H[d]=H[d]||[]).push([id,r]);return Object.entries(H).sort((a,b)=>b[0].localeCompare(a[0]))}
+const dot=t=>/[?!.]$/.test(t)?t:t+'.';
+const COREN=ORDER.filter(i=>!EXTRA.includes(i));
+function placeOf(id){return withKid(id,()=>{const p=resumeAt(),ids=nowIds(),doneToday=!!(K().days[today()]||{}).l,list=a=>dot(a.map(i=>L[i].name).join('; '));
+  const n=COREN.filter(did).length,base={n,all:COREN.length,last:history(K())[0]};
+  if(p){const les=p.at==='kr'?p.kr:p.at==='ear'?p.ear:null;return {...base,kind:'stopped',label:'You stopped here '+dayWord(p.d),titles:[les?L[les].name:p.at==='review'?'Quick review':'The last part of the lesson'],
+    det:les?(p.q?Cap(NUMW[p.q]||String(p.q))+' of '+qCount(les)+' finished.':'The questions come next.')+(p.at==='kr'&&!p.f?' After that: '+dot(L[p.ear].name):''):p.at==='review'?'After that: '+list([p.kr,p.ear]):'A song or a tune to finish.',btn:'Carry on'}}
+  return {...base,kind:doneToday?'done':'next',label:doneToday?'Today’s lesson is done. Next time:':'Today’s lesson',titles:ids.map(i=>L[i].name),det:'Stage '+STG()+': '+STAGES[STG()].name.toLowerCase()+'.'+(!ids.some(did)?'':ids.length===1?' This is a lesson you have done. You will play it again, to know it well.':ids.every(did)?' These are lessons you have done. You will play them again, to know them well.':' One of these is a lesson you have done. You will play it again, to know it well.'),btn:doneToday?'Start it now':'Start'}})}
+const titleOf=p=>p.titles.map(esc).join('<br>');
+const countLine=p=>p.n+' of '+p.all+' lessons done';
+const meter=p=>'<div class="meter" role="img" aria-label="'+countLine(p)+'"><i style="width:'+Math.round(100*p.n/p.all)+'%"></i></div>';
+const lastLine=p=>p.last?'Last played '+dayWord(p.last[0])+': '+dot(p.last[1].map(x=>L[x[0]].name).join('; ')):'No lessons played yet.';
+/* every lesson of the course, with its state and its day */
+async function lessonList(){const now=nowIds(),p=placeOf(kid);
+  const row=id=>{const x=K().lessons[id]||{},cur=now.includes(id),ok=did(id),half=started(id),days=(x.d8||[]).filter(d=>dayWord(d)),best=Math.max(0,...Object.values(x.log||{})),n=L[id].n||10;
+    return '<div class="lrow'+(cur?' now':ok||half?'':' later')+'">'+mini(id,cur)+'<b>'+esc(L[id].name)+'</b><em>'+(cur?(ok?'Next: play it again':half?'Next: keep going':'Next'):ok?'Done'+(days.length?' '+dayWord(days[0]):''):half?(best?'Started. Best: '+best+' of '+n:'Started'):'Later')+'</em></div>'};
+  const block=n=>{const ids=ORDER.filter(i=>stageOf(i)===n&&(!EXTRA.includes(i)||did(i)||started(i)||now.includes(i))),c=ids.filter(did).length;return '<div class="stg"><h2><span>Stage '+n+': '+esc(STAGES[n].name)+'</span><small>'+c+' of '+ids.length+' done</small></h2>'+ids.map(row).join('')+'</div>'};
+  main.innerHTML='<div class="scr"><h1>All the lessons</h1><p class="sub">'+esc(nameOf(kid))+' has done '+p.n+' of '+p.all+' lessons.</p>'+COURSE.map((_,i)=>block(i+1)).join('')+'<button class="again" data-v="back">Back</button></div>';
+  const el=main.querySelector('.lrow.now');scrollTo(0,0);if(el&&el.scrollIntoView)el.scrollIntoView({block:'center'});
+  await tap()}
+/* the browser must be able to keep the progress. A private tab cannot. */
+const canSave=()=>{try{localStorage.setItem('little-ears:t','1');localStorage.removeItem('little-ears:t');return true}catch(e){return false}};
+
 /* ---------- views ---------- */
-function todayLine(id){const k=store.kids[id],d=k.days[today()]||{l:0,c:0};
-  return (d.l?'Lesson done today':'Lesson waiting')+' · Chords <span class="rings">'+[0,1,2,3,4].map(i=>'<u class="'+(i<d.c?'f':'')+'"></u>').join('')+'</span>'}
 function showKids(){showParents.from=null;
-  abortAll();view='kids';kid=null;$('#who').textContent='Little Ears';
+  abortAll();view='kids';kid=null;whoTo('kids');$('#who').textContent='Little Ears';
   if(!store.fam.children.every(c=>c.name))return showSetup();
-  main.innerHTML='<div class="scr"><h1>Who’s playing?</h1><div class="kids">'+store.fam.children.map(c=>'<button class="kid" data-kid="'+c.id+'"><div class="ini">'+esc(c.name.slice(0,1).toUpperCase())+'</div><div class="nm">'+esc(c.name)+'</div><div class="st">'+todayLine(c.id)+'</div></button>').join('')+'</div><div style="flex:1"></div><div class="row" style="justify-content:center;gap:14px;align-items:center"><button class="again" data-go="voice">Choose the voice</button><button class="quiet hold" id="hold">Parents: press and hold<i></i></button></div></div>';
+  main.innerHTML='<div class="scr"><h1>Who’s playing?</h1>'+(canSave()||db||(window.claude&&window.claude.use)?'':'<p class="sub" style="color:var(--ink)"><b>This browser is not saving progress.</b> A parent can open this page in an ordinary Chrome tab, not a private one.</p>')+'<div class="kids">'+store.fam.children.map(c=>{const p=placeOf(c.id);return '<button class="kid" data-kid="'+c.id+'"><div class="hd"><div class="ini">'+esc(c.name.slice(0,1).toUpperCase())+'</div><div class="nm">'+esc(c.name)+'</div></div><div><div class="lab">'+p.label+'</div><div class="ttl">'+titleOf(p)+'</div></div>'+meter(p)+'<div class="st">'+countLine(p)+'<br>'+esc(lastLine(p))+'</div></button>'}).join('')+'</div><div style="flex:1"></div><div class="row" style="justify-content:center;gap:14px;align-items:center"><button class="again" data-go="voice">Choose the voice</button><button class="quiet hold" id="hold">Parents: press and hold<i></i></button></div></div>';
 }
 function showChild(){
-  abortAll();view='child';$('#who').textContent=nameOf(kid)+'  ·  switch';
+  abortAll();view='child';whoTo('kids');$('#who').textContent=nameOf(kid)+'  ·  switch';
   const d=K().days[today()]||{l:0,c:0},left=Math.max(0,3-d.c);
-  const art1='<svg viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice">'+[...Array(14)].map((_,i)=>'<rect x="'+(i*30-10)+'" y="40" width="28" height="140" rx="3" fill="#fffdf8"/>').join('')+[0,1,3,4,5,7,8,10,11,12].map(i=>'<rect x="'+(i*30+10)+'" y="40" width="18" height="80" rx="2" fill="#16181d"/>').join('')+'<rect y="0" width="400" height="40" fill="#16181d"/></svg>';
   const art2='<svg viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice"><rect width="400" height="170" fill="#16181d"/>'+CH.slice(0,K().chords.n).map((c,i,a)=>{const x=200+(i-(a.length-1)/2)*58;return '<path d="M'+(x-14)+' 36v104" stroke="#e9e6dd" stroke-width="3"/><path d="M'+(x-12)+' 38h34l-8 12 8 12h-34z" fill="'+c.hex+'" stroke="#e9e6dd" stroke-width="1.5"/>'}).join('')+'</svg>';
   const art3='<svg viewBox="0 0 400 170" preserveAspectRatio="xMidYMid slice"><rect width="400" height="170" fill="#16181d"/>'+['C','D','E'].map((l,i)=>'<rect x="'+(98+i*68)+'" y="24" width="66" height="160" rx="6" fill="'+(i===1?'var(--lead)':'#fffdf8')+'"/><text x="'+(131+i*68)+'" y="150" text-anchor="middle" style="font:700 30px Andika,sans-serif;fill:'+(i===1?'#fff':'#16181d')+'">'+l+'</text>').join('')+[143,211].map(x=>'<rect x="'+x+'" y="24" width="42" height="84" rx="4" fill="#16181d"/>').join('')+'</svg>';
-  main.innerHTML='<div class="scr"><h1>Hello, '+esc(nameOf(kid))+'.</h1><button data-go="path" aria-label="Your path" style="background:none;border:0;padding:0;width:100%;display:grid;justify-items:center;cursor:pointer">'+pathSvg(STG(),Object.values(todays()))+'</button><div class="choices">'+
-   '<button class="choice" data-go="lesson"><div class="art">'+art1+'</div><div class="tx"><div class="t1">Today’s lesson</div><div class="t2">'+(d.l?'Done today. You can play it again.':'Ten minutes. Stage '+(K().stage||1)+': '+STAGES[K().stage||1].name.toLowerCase()+'.')+'</div></div></button>'+
+  const p=placeOf(kid);
+  main.innerHTML='<div class="scr"><h1>Hello, '+esc(nameOf(kid))+'.</h1><button class="place" data-go="lesson"><span><i class="lab" style="font-style:normal">'+p.label+'</i><b class="ttl">'+titleOf(p)+'</b><i class="det" style="font-style:normal">'+esc(p.det)+'</i></span><span class="big'+(p.kind==='done'?' alt':'')+'" style="flex:none">'+p.btn+'</span></button>'+
+   '<button data-go="path" aria-label="Your path" style="background:none;border:0;padding:0;width:100%;display:grid;justify-items:center;cursor:pointer">'+pathSvg(STG(),nowIds())+'</button>'+pathKey()+'<div class="row" style="justify-content:center"><button class="again" data-go="list">All the lessons: '+p.n+' of '+p.all+' done</button></div><div class="choices">'+
    '<button class="choice" data-go="chords"><div class="art">'+art2+'</div><div class="tx"><div class="t1">Name the chord</div><div class="t2">Two minutes. '+(left?(left===1?'One more today.':left===2?'Two more today.':'Three times today.'):'Enough for today. One more is fine.')+'</div></div></button>'+
    ((drillSet().length>=3&&seenIntro('2.3'))||seeSet().length>=2?'<button class="choice" data-go="keydrill"><div class="art">'+art3+'</div><div class="tx"><div class="t1">Look and name</div><div class="t2">Two minutes. '+(d.k?'Done today. One more is fine.':'Once today.')+'</div></div></button>':'')+
    '</div><div class="row" style="margin-top:8px;justify-content:center"><button class="again" data-go="mirror">What did I play?</button><button class="again" data-go="lookup">Keys, scales and chords</button>'+(did('2.3')?'<button class="again" data-go="songs">Songs to learn</button>':'')+''+(testDue()?'<button class="again" data-go="keytest">Key test</button>':'')+'</div></div>';
@@ -3194,8 +3257,12 @@ function lessonStatus(id,k){
   const age=(Date.now()-new Date(st.first+'T12:00').getTime())/864e5;
   if(age>7)return['Stalled','s'];return['Practising',''];
 }
+function placeCard(pk,k,nm){const p=placeOf(pk),H=history(k).slice(0,7);
+  return '<div class="card"><h2>Where '+esc(nm)+' is now</h2><p><b>'+(p.kind==='stopped'?'Stopped partway, '+p.label.replace('You stopped here ','')+':':p.kind==='done'?'Today’s lesson is done. Next time:':'Next lesson:')+'</b> '+esc(dot(p.titles.join('; ')))+' '+esc(p.det)+'</p>'+meter(p)+'<p>'+countLine(p)+'.</p>'+
+   (H.length?'<table><thead><tr><th>Day</th><th>Lessons played, with right answers</th></tr></thead><tbody>'+H.map(([d,x])=>'<tr><td style="white-space:nowrap">'+Cap(dayWord(d))+'</td><td>'+x.map(([id,r])=>esc(L[id].name)+' ('+r+' of '+(L[id].n||10)+')').join('; ')+'</td></tr>').join('')+'</tbody></table>':'<p>No lessons played yet.</p>')+
+   '<p class="small">Done means 8 of 10 right on one day. A done lesson comes back until it is mastered, which means 9 of 10 on two different days. The next stage opens when every lesson in the stage is mastered.</p></div>'}
 function showParents(pk){
-  abortAll();view='parents';$('#who').textContent='Little Ears';
+  abortAll();view='parents';whoTo('kids');$('#who').textContent='Little Ears';
   pk=pk||store.fam.children[0].id;const k=store.kids[pk],nm=nameOf(pk);
   const days=[6,5,4,3,2,1,0].map(daysAgo);
   const wd=d=>new Date(d+'T12:00').toLocaleDateString(undefined,{weekday:'short'});
@@ -3211,7 +3278,7 @@ function showParents(pk){
   const allM=cur.filter(id=>!EXTRA.includes(id)).every(id=>k.lessons[id]&&k.lessons[id].mastered);
   main.innerHTML='<div class="par"><div class="row" style="justify-content:space-between"><h1 style="margin:0;text-align:left">This week</h1><button class="again" data-go="kids">Back to the children</button></div>'+
    '<div class="tabs">'+store.fam.children.map(c=>'<button class="tab'+(c.id===pk?' on':'')+'" data-pk="'+c.id+'">'+esc(c.name)+'</button>').join('')+'</div>'+
-   '<div class="cols"><div class="card"><h2>'+esc(nm)+'’s last seven days</h2>'+week+'<p><b>Mastered this week:</b> '+(masteredWk.length?masteredWk.map(id=>L[id].name).join(', '):'nothing new yet')+(addedWk.length?'. New chords: '+addedWk.map(chName).join(', '):'')+'.</p></div>'+
+   placeCard(pk,k,nm)+'<div class="cols"><div class="card"><h2>'+esc(nm)+'’s last seven days</h2>'+week+'<p><b>Mastered this week:</b> '+(masteredWk.length?masteredWk.map(id=>L[id].name).join(', '):'nothing new yet')+(addedWk.length?'. New chords: '+addedWk.map(chName).join(', '):'')+'.</p></div>'+
    '<div class="card"><h2>Name the chord</h2><div class="row" style="gap:6px">'+CH.slice(0,C.n).map(c=>'<span title="'+c.name+'" style="display:inline-block;width:28px;height:20px;border-radius:3px;background:'+c.hex+';border:1px solid var(--line)"></span>').join('')+'</div><p>'+C.n+' of 9 chords. '+(acc===null?'No rounds this week.':wk.length+' rounds this week, '+acc+'% right.')+'</p><p class="small">The next chord is added by itself after three days in a row at 95% or better. Chords always play at the same pitch on the tablet’s own sound.</p></div></div>'+
    '<div class="card"><h2>Lessons, up to Stage '+stg+'</h2><div class="scroll"><table class="stack"><thead><tr><th>Lesson</th><th>Status</th><th style="text-align:right">Best this week</th><th style="text-align:right">Days at 9 of 10</th><th>Most missed</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="small">Mastered means 9 of 10 on two different days. Stalled means more than a week without mastering it.</p></div>'+
    '<div class="cols"><div class="card"><h2>Listen in</h2><p>Ask '+esc(nm)+' to '+STAGES[stg].listen+'. The tablet only checks what is played, so this is the one part that needs your ears.</p></div>'+
@@ -3242,18 +3309,20 @@ function showParents(pk){
   acts.bksave=()=>{const n=saveBackup();$('#bkmsg').textContent='The backup is saved in your downloads as '+n+'. Keep a copy somewhere safe, such as your cloud drive.'};
   acts.bkshare=async()=>{const f=backupFile();try{if(!navigator.canShare({files:[f]}))throw 0;await navigator.share({files:[f],title:'Little Ears backup'});markBackup();$('#bkmsg').textContent='The backup was sent.'}catch(e){if(e&&e.name==='AbortError')return;const n=saveBackup();$('#bkmsg').textContent='This browser can’t send files, so the backup is saved in your downloads as '+n+'.'}};
   acts.reset=()=>{const r=$('#rs');if(r.dataset.c){store.kids[pk]=newKid(pk);saveRecs(pk,[]);touch('kids/'+pk);showParents(pk)}else{r.dataset.c=1;r.textContent='Press reset again to clear all of '+nm+'’s progress. This cannot be undone.'}};
-  acts.nextstage=()=>{const r=$('#ns');if(allM||r.dataset.c){k.stage=stg+1;touch('kids/'+pk);showParents(pk)}else{r.dataset.c=1;r.textContent='Not every lesson is mastered yet. Press again to open Stage '+(stg+1)+' anyway.'}};
+  acts.nextstage=()=>{const r=$('#ns');if(allM||r.dataset.c){k.stage=stg+1;k.now=null;touch('kids/'+pk);showParents(pk)}else{r.dataset.c=1;r.textContent='Not every lesson is mastered yet. Press again to open Stage '+(stg+1)+' anyway.'}};
   showParents.pk=pk;showParents.from=pk;
 }
+const whoTo=w=>{$('#who').dataset.go=w};
 async function go(where){
   try{
     if(where==='kids')return showKids();
     if(where==='child')return showChild();
     if(where==='kbd'){looks=0;tellPiano('Looking for the piano…',0);await Promise.all([initMidi(),sleep(1200)]);tellPiano(whyNoPiano(),9000);return}
     audio();abortAll();
-    if(where==='lesson'){view='play';await lesson()}
+    if(where==='lesson'){view='play';whoTo('child');$('#who').textContent=nameOf(kid)+'  ·  stop';await lesson()}
+    if(where==='list'){view='play';await lessonList();return showChild()}
     if(where==='chords'){view='play';await chords()}
-    if(where==='path'){view='play';return go(await showPath()==='go'?'lesson':'child')}
+    if(where==='path'){view='play';if(await showPath()!=='go')return showChild();whoTo('child');$('#who').textContent=nameOf(kid)+'  ·  stop';await lesson(true)}
     if(where==='keydrill'){view='play';await keyDrill()}
     if(where==='keytest'){view='play';await keyTest()}
     if(where==='voice'){const back=showParents.from;view='play';$('#who').textContent='Little Ears';await voicePage();return back?showParents(back):showKids()}
@@ -3275,7 +3344,7 @@ document.addEventListener('click',e=>{
   if((b=t.closest('[data-act]'))){const f=acts[b.dataset.act];if(f)Promise.resolve(f()).catch(()=>{});return}
   if((b=t.closest('[data-v]'))&&tapFn&&!b.disabled){audio();tapFn(b.dataset.v)}
 });
-$('#who').addEventListener('click',()=>{if(view==='play'||view==='child'||view==='parents')showKids()},true);
+$('#who').addEventListener('click',()=>{if($('#who').dataset.go==='kids'&&(view==='play'||view==='child'||view==='parents'))showKids()},true);
 document.addEventListener('submit',e=>{
   e.preventDefault();
   if(e.target.id==='setup'){const a=$('#n1').value.trim(),b=$('#n2').value.trim();if(!a||!b){$('#n1').focus();return}
