@@ -206,7 +206,7 @@ function beat(s,k,h,c){hush();focusOn(true,'Chord changes');quiz=true;T=home(cha
  /* The clicks keep going: a pass, one bar to hear how it went, and the next pass, up to four. */
  const PASSES=4;
  const start=async()=>{if(run){stop();return intro()}run=true;near.clear();paint();$('#st').textContent='Stop';const nomark=micOnly();$('#say').className='';$('#say').textContent=nomark?'The microphone cannot hear you while the clicks are sounding, so this is not marked. Use it to practise keeping time.':'Wait for the count. Then play one chord on the first beat of each box, and hold it.';audio();const log=[[0,[]]],N=ch.length,live=()=>run&&tk===token;
-  setKeys(ms=>log.push([ac.currentTime-(ac.outputLatency||ac.baseLatency||0),ms]));bx(0,'ready');
+  setKeys(ms=>log.push([ac.currentTime-outLag(),ms]));bx(0,'ready');
   if(!await play([...Array(st.nb)].map((_,i)=>({k:i?1:2,t:i,d:1})),st.bpm,{keep:1,beat:i=>live()&&dots(i)})||!live())return;
   for(let n=0;n<PASSES&&live();n++){const nb=st.nb,at=st.bpm,q=60/at,t0=nextAt,p=route1(),lw=lows(ch,p),early=nb>2&&at>100?2:1;$('#say').className='';
    const ev=ch.flatMap((x,i)=>[...[...Array(nb)].map((_,j)=>({k:j?1:2,t:i*nb+j,d:1})),...(h==='R'&&!nomark?[{m:lw[i],t:i*nb,d:nb*.96,v:.5,h:'L'}]:[])]);
