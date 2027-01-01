@@ -193,6 +193,8 @@ function player(x,c={}){const k0=todo(x);if(k0)return sample(k0,()=>player(x,c))
  on('fi',()=>{if(c.day)turn();leave()});on('we',()=>{const k=x.h+x.o;sample(k,()=>player(x,c))});
  show();prog();reset();const kw=$('#kw');if(kw.scrollWidth>kw.clientWidth)kw.scrollLeft=Math.max(0,KE[Math.min(...hs.map(h=>S0[h]))].offsetLeft-24)}
 const setLine=r=>{const a=r.filter(x=>rec(x)?.[2]===today()).length;return a===r.length?`You played ${r.length===1?'it':'all '+r.length+' of them'} cleanly today.`:`You played ${a} of ${r.length} cleanly today. The others will be waiting for you.`};
+/* The scale whose last rounds were not clean, for the Practice page. */
+const weak=()=>{const x=Object.entries(P().scl).filter(([,r])=>r[5]).sort((a,b)=>b[1][1]-a[1][1])[0];if(!x)return null;const s=parse(x[0]);return{t:`${key(s)}, ${HAND[s.h]}`,x:'Your last round of this scale was not clean.',m:2,go:['scalex',s.k,s.mi,s.h,s.o]}};
 const pips=x=>mastered(x)?'★':[0,1,2].map(i=>i<str(x)?'●':'○').join('');
 
 /* ---- ways in ---- */
