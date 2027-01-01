@@ -77,7 +77,7 @@ function count(k,left){const cells=q('#alb').children;for(let i=0;i<cells.length
  q('#alw').textContent=left==null||!nx?'Next':soon?`Move now, play on ${PC2(M.bars[nx.n].beat-M.down)+1}`:left===2&&M.meter>2?'Decide now':left<=M.meter?`Next, in ${left} beats`:`Next, at bar ${nx.n+1}`}
 function light(x){lit.clear();litL.clear();tri(x).forEach(m=>lit.set(m,1));litL.set(48+x.r,1);paint()}
 /* ---------- playing ---------- */
-const lag=()=>ac?(ac.outputLatency||ac.baseLatency||0):0;
+const lag=()=>outLag();
 function clickAt(sec,hi){idle(4);click(ac.currentTime+Math.max(0,sec-lag()),hi)}
 async function start(what,tk){const me=++run;hush();audio();take=tk||null;marks=[];seen=new Set;pass=0;cur=-1;clicked='';sent=new Set;rest=null;
  if(tk){loop=tk.along.loop||null;half=null;rate=tk.along.rate||1;if(src)src.playbackRate=rate;speed()}

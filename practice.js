@@ -3,7 +3,7 @@
 const today=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
 /* The pedal: cable first, or the space bar or a button on the screen. pedals is an array while a drill is listening. */
 let pedalDown=false,pedals=null,onPedal=null;
-function pedal64(on){if(on===pedalDown)return;pedalDown=on;if(pedals&&ac)pedals.push([on,ac.currentTime-(ac.outputLatency||ac.baseLatency||0)]);onPedal&&onPedal(on)}
+function pedal64(on){if(on===pedalDown)return;pedalDown=on;if(pedals&&ac)pedals.push([on,ac.currentTime-outLag()]);onPedal&&onPedal(on)}
 const TRAIN=(()=>{
 const GAP=[0,1,2,5,12,30,60],KNOWN=3;
 /* [strength, day last practised, day of the last rise]. A clean round raises the strength once a day. */
