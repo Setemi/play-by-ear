@@ -23,11 +23,19 @@ function rebuild(buf,sm){const R=buf.sampleRate,rs=runs(sm);if(!rs.length)return
  for(const x of rs){const a=Math.max(0,Math.round(x.r0*R)),b=Math.min(buf.length,Math.round(x.r1*R)),sh=Math.round((x.o-from)*R);for(let i=a;i<b;i++){const j=i+sh;if(j<0||j>=out.length)continue;let v=0;for(const d of ch)v+=d[i];out[j]=v/ch.length}heard+=(b-a)/R}
  let top=0;for(let i=0;i<out.length;i++){const v=Math.abs(out[i]);if(v>top)top=v}if(top>.003){const g=Math.min(20,.89/top);for(let i=0;i<out.length;i++)out[i]*=g}return {data:out,rate:R,from,len:out.length/R,heard,top}}
 async function toWav(x){const R=32000,oc=new OfflineAudioContext(1,Math.ceil(x.len*R),R),b=oc.createBuffer(1,x.data.length,x.rate),s=oc.createBufferSource();b.copyToChannel(x.data,0);s.buffer=b;s.connect(oc.destination);s.start();return TX.wav(await oc.startRendering())}
-/* ---- the video as a sound source for Play along: it answers to the same calls as an Audio element ---- */
-function source(p,yt,len){let want=1,last=0,at=0,stall=false;const nud=()=>yt.nudge||0;const st=()=>{try{return p.getPlayerState()}catch(e){return -1}};
- /* The player reports its time in steps, so the time in between is worked out from the clock, and never runs backwards by a hair. */
- const now=()=>{let v=p.getCurrentTime()||0;const t=performance.now();if(st()===1&&last){const g=at+(t-last)/1000*(p.getPlaybackRate?.()||1);if(Math.abs(g-v)<.25)v=g*.9+v*.1}at=v;last=t;return v};
- return {isVideo:true,get currentTime(){return now()-yt.from+nud()},set currentTime(x){last=0;p.seekTo(Math.max(0,x+yt.from-nud()),true)},get playbackRate(){return p.getPlaybackRate?.()||1},set playbackRate(r){want=r;const all=p.getAvailablePlaybackRates?.()||[1];p.setPlaybackRate(all.reduce((b,x)=>Math.abs(x-r)<Math.abs(b-r)?x:b,1))},get muted(){return p.isMuted()},set muted(m){m?p.mute():p.unMute()},get paused(){return st()!==1},get ended(){return st()===0||(st()===1&&p.getCurrentTime()-yt.from>=len)},play(){p.unMute();p.playVideo();return Promise.resolve()},pause(){p.pauseVideo()}}}
+/* ---- the video as a sound source for Play along: it answers to the same calls as an Audio element ----
+   slot = where the video goes; it is mounted at once, so that it is there before Play is pressed. */
+const RATES=[.25,.5,.75,1];
+function source(slot,yt,len){let p=null,st=-1,want=1,mut=false,aim=null,aimAt=0,wake=[];const box=document.createElement('div');box.style.cssText='width:100%;height:200px;border-radius:12px;overflow:hidden';slot.replaceChildren(box);
+ const up=mount(box,yt.v,{state:x=>{st=x;if(x===1){wake.forEach(f=>f());wake=[]}}}).then(x=>{p=x;return x});up.catch(()=>{});
+ const raw=()=>p?.getCurrentTime?.()||0;
+ /* After a jump the player goes on reporting the old time for a moment, so the new time counts until the player has caught up. */
+ const now=()=>{const v=raw();if(aim!=null){if(Math.abs(v-aim)<.8||performance.now()-aimAt>2500)aim=null;else return aim}return v};
+ return {isVideo:true,up,get currentTime(){return now()-yt.from},set currentTime(x){aim=Math.max(0,x+yt.from);aimAt=performance.now();if(st===0)st=2;p?.seekTo(aim,true)},
+  get playbackRate(){return p?.getPlaybackRate?.()||want},set playbackRate(r){want=RATES.reduce((b,x)=>Math.abs(x-r)<Math.abs(b-r)?x:b,1);p?.setPlaybackRate(want)},
+  get muted(){return mut},set muted(m){mut=m;if(p)m?p.mute():p.unMute()},get paused(){return st!==1&&st!==3},get ended(){return st===0||aim==null&&st===1&&raw()-yt.from>=len+.3},
+  /* Resolves when the song itself is moving. An advertisement can come first. */
+  async play(){await up;p.setPlaybackRate(want);mut?p.mute():p.unMute();p.playVideo();if(st===1&&raw()>0)return;await new Promise((res,rej)=>{const t0=performance.now(),v0=raw(),iv=setInterval(()=>{if(st===1&&raw()!==v0){clearInterval(iv);res()}else if(performance.now()-t0>90000||!box.isConnected){clearInterval(iv);rej(new Error('The video did not start.'))}},60)})},pause(){p?.pauseVideo()}}}
 /* ---- listening ---- */
 const phone=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform||''));
 const canTab=()=>!phone()&&!!navigator.mediaDevices?.getDisplayMedia;
@@ -82,7 +90,7 @@ async function page(id){const pc=piece(id);if(!pc)return go('songs');let vid=vid
  const how0=$('#yhow').innerHTML,mode=o=>{out=o;$('#yhw').style.display=o?'none':'flex';$('#yad').hidden=o;$('#ygo').textContent=o?(tab?'Listen to the other tab':'Start listening'):'Play the video and listen';$('#yhow').innerHTML=o?(tab?'First open the song in YouTube, let any advertisement finish, and pause the song at its beginning. Then press the button below, choose the YouTube tab, leave “Also share tab audio” switched on, and press Share. Play the song. The app stops by itself when the song ends.':'First open the song in YouTube, let any advertisement finish, and pause the song at its beginning. Come back and press the button below. Then go to YouTube and play the song, with the volume up and the piano silent. When it ends, come back and press “The song has ended”.'):how0;$('#yend').textContent=o?'The song has ended':'That is enough, show me the chords'};
  const show=async()=>{ready(false);mode(false);$('#yerr').innerHTML='';$('#yl').hidden=!vid;if(!vid)return;try{const p=await mount($('#yv'),vid,{error:fail});if(gone||view!=='yt')return;player=p;ready(true)}catch(e){if(!gone&&view==='yt')fail(e)}};
  const fail=e=>{if(e.message==='closed')return;player=null;job?.cancel();const site=[101,150,153].includes(e.code);if(site){$('#yv').innerHTML=`<div style="display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;height:100%;min-height:200px;padding:16px"><p style="margin:0;max-width:36ch">YouTube plays this song only on its own site. The app can still listen to it there.</p><a class="ytgo" href="https://www.youtube.com/watch?v=${vid}" target="_blank" rel="noopener">Open the song in YouTube</a></div>`;mode(true);ready(true);return}ready(false);$('#yerr').innerHTML=`<p class="callout">${esc(e.message)}</p>`;$('#ych').open=true};
- on('yopen',()=>go('tx',recId(id)));
+ on('yopen',()=>go('tx',recId(id),'along'));
  on('yus',()=>{const v=idOf($('#yu').value);if(!v){$('#yerr').innerHTML='<p class="callout">That is not a link to one YouTube video. Open the song, press Share, and copy the link from there.</p>';return}(P().yt??={})[id]=v;save();vid=v;player=null;$('#ych').open=false;show()});
  $('#ylen').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;secs=+b.dataset.s;$('#ylen').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
  $('#yh').onchange=e=>here=e.target.checked;
@@ -100,6 +108,6 @@ async function page(id){const pc=piece(id);if(!pc)return go('songs');let vid=vid
  setLeave(()=>{gone=true;job?.cancel()});show()}
 /* ---- the way in, on a song's page ---- */
 const button=id=>`<button data-go="yt" data-a="${esc(id)}" ${PROJ.some(x=>x.id===id)?'class="go"':''}>Let the app listen to it</button>`;
-return {idOf,videoOf,piece,mount,source,page,button,recId,runs,rebuild,listen}})();
+return {RATES,idOf,videoOf,piece,mount,source,page,button,recId,runs,rebuild,listen}})();
 window.YTP=YTP;
 SCREENS.yt=id=>YTP.page(id);
