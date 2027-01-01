@@ -14,7 +14,8 @@ function off(m){if(!cur)return;const o=open.get(m);if(!o)return;open.delete(m);c
 function place(c){if(!c)return {};const e=cur.clock();return {p:c.p,s:+c.s.toFixed(3),sd:+Math.max(.06,e.p===c.p?e.s-c.s:.5).toFixed(3)}}
 /* Through the microphone the song itself would be written down, so only the cable and the screen keys count while one plays. */
 function tap(m){if(!cur||cur.clock)return;on(m,70);setTimeout(()=>off(m),400)}
-async function stop(extra){if(!cur)return null;[...open.keys()].forEach(off);const t=cur;cur=null;document.body.classList.remove('rec');if(t.notes.length<2)return null;delete t.t0;delete t.clock;t.notes.sort((a,b)=>a.t-b.t);const first=t.notes[0].t;t.notes.forEach(n=>n.t=+(n.t-first).toFixed(3));t.len=+t.notes.reduce((s,n)=>Math.max(s,n.t+n.d),0).toFixed(2);Object.assign(t,(typeof extra==='function'?extra(t):extra)||{});await put(t);return t}
+/* hold = give the take back without keeping it, so that the player can decide. */
+async function stop(extra,hold){if(!cur)return null;[...open.keys()].forEach(off);const t=cur;cur=null;document.body.classList.remove('rec');if(t.notes.length<2)return null;delete t.t0;delete t.clock;t.notes.sort((a,b)=>a.t-b.t);const first=t.notes[0].t;t.notes.forEach(n=>n.t=+(n.t-first).toFixed(3));t.len=+t.notes.reduce((s,n)=>Math.max(s,n.t+n.d),0).toFixed(2);Object.assign(t,(typeof extra==='function'?extra(t):extra)||{});if(!hold)await put(t);return t}
 const recording=()=>!!cur;
 const ev=t=>t.notes.map(n=>({m:n.m,t:n.t,d:n.d,v:.3+.6*(n.v||.6),h:n.m<60?'L':undefined}));
 const stats=t=>{const n=t.notes.length,len=t.len||1,gaps=t.notes.slice(1).map((x,i)=>x.t-t.notes[i].t).filter(g=>g>.03),mean=gaps.length?gaps.reduce((s,g)=>s+g,0)/gaps.length:0,sd=gaps.length>1?Math.sqrt(gaps.reduce((s,g)=>s+(g-mean)**2,0)/gaps.length):0;return {n,len,rate:n/len,even:mean?Math.max(0,1-sd/mean):0}};
