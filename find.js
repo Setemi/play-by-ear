@@ -1,0 +1,54 @@
+'use strict';
+/* Find a song and bring it in. Three ways lead here: typing a name, pasting a link, and sharing a song from YouTube or YouTube Music to Play by ear (manifest.webmanifest, share_target).
+   Without a key, the names come from Apple's public music catalogue, which needs none, and the song itself is then played in YouTube. With a YouTube key of their own, the player sees YouTube's own results here. The key stays in this browser. Uses S, P, V, $, esc, on, go, saveSong, SONGS and PROJ from app.js, and YTP and YTV from yt.js. */
+const FIND=(()=>{
+const KEY='pbe-ytkey',key=()=>{try{return localStorage.getItem(KEY)||''}catch(e){return''}};
+const norm=t=>(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f’'`]/g,'').replace(/\(.*?\)|\[.*?\]/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
+const plain=t=>{const d=new DOMParser().parseFromString(t||'','text/html');return d.documentElement.textContent};
+/* "Coldplay - Clocks (Official Video)" by "ColdplayVEVO" becomes Clocks, Coldplay. */
+function tidy(title,channel){let by=(channel||'').replace(/ - Topic$/,'').replace(/VEVO$/,'').trim(),t=plain(title).replace(/\s*[\[(][^\])]*\b(official|video|audio|lyrics?|visuali[sz]er|remaster(ed)?|hd|hq|4k)\b[^\])]*[\])]/gi,'').replace(/\s*\|\s*(official.*|lyrics?|hd|hq)$/i,'').trim();
+ const m=t.match(/^(.{2,60}?)\s+[-–—]\s+(.+)$/);if(m){const a=norm(m[1]),b=norm(m[2]),c=norm(by).replace(/ /g,'');if(c&&b.replace(/ /g,'')===c)t=m[1];else{by=m[1].trim();t=m[2].trim()}}
+ return {t:t.replace(/^["“](.+)["”]$/,'$1').trim()||plain(title),by}}
+/* A song the app already has opens as it is, and is not added twice. */
+function known(t,by,vid){if(vid){const own=Object.entries(S.songs).find(([,s])=>!s.gone&&YTP.idOf(s.url)===vid);if(own)return own[0];const c=Object.keys(YTV).find(k=>YTV[k]===vid);if(c)return c}
+ const n=norm(t),w=norm(by).split(' ').filter(x=>x.length>2),near=b=>{const k=norm(b).split(' ');return !w.length||w.some(x=>k.includes(x))};
+ const own=Object.entries(S.songs).find(([,s])=>!s.gone&&s.find&&norm(s.t)===n&&near(s.by));if(own)return own[0];
+ const c=[...SONGS,...PROJ].find(s=>norm(s.t.split(',')[0].split(':')[0])===n&&near(s.by));return c?c.id:null}
+function bring({t,by,vid}){const old=known(t,by,vid);if(old){if(vid&&YTP.videoOf(old)!==vid){(P().yt??={})[old]=vid;save()}return go('yt',old)}
+ const id='y'+Date.now().toString(36);S.songs[id]={id,t:(t||'A song from YouTube').slice(0,80),by:(by||'').slice(0,80),url:vid?'https://www.youtube.com/watch?v='+vid:'',home:null,l:[],key:'a key you have not chosen yet',tr:0,bpm:80,n:'',find:1,at:Date.now()};saveSong(id);go('yt',id)}
+/* ---- where the names come from ---- */
+const mmss=s=>s?Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0'):'';
+async function catalogue(q){const r=await fetch('https://itunes.apple.com/search?entity=song&limit=15&country=CA&term='+encodeURIComponent(q));if(!r.ok)throw new Error('busy');const seen=new Set;
+ return (await r.json()).results.map(x=>({t:x.trackName,by:x.artistName,len:mmss(Math.floor(x.trackTimeMillis/1000)),album:x.collectionName,pic:x.artworkUrl100,hear:x.previewUrl})).filter(x=>{const k=norm(x.t)+'|'+norm(x.by);if(!x.t||seen.has(k))return false;seen.add(k);return true})}
+const secsOf=d=>{const m=(d||'').match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);return m?(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0):0};
+async function tube(q){const api=async(what,p)=>{const r=await fetch(`https://www.googleapis.com/youtube/v3/${what}?${new URLSearchParams({...p,key:key()})}`),j=await r.json();if(!r.ok){const e=new Error(j.error?.message||'refused');e.why=j.error?.errors?.[0]?.reason||'';e.code=r.status;throw e}return j};
+ const a=await api('search',{part:'snippet',type:'video',videoCategoryId:10,maxResults:15,q}),ids=a.items.map(x=>x.id.videoId);if(!ids.length)return [];
+ const b=await api('videos',{part:'snippet,status,contentDetails',id:ids.join(',')});
+ return b.items.map(x=>({...tidy(x.snippet.title,x.snippet.channelTitle),album:x.snippet.channelTitle.replace(/ - Topic$/,''),len:mmss(secsOf(x.contentDetails.duration)),pic:x.snippet.thumbnails?.medium?.url||x.snippet.thumbnails?.default?.url,vid:x.id,here:x.status.embeddable!==false})).sort((x,y)=>y.here-x.here)}
+async function fromLink(vid){const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+vid));if(!r.ok)throw new Error('none');const j=await r.json();return {...tidy(j.title,j.author_name),pic:j.thumbnail_url}}
+/* ---- the page ---- */
+function page(q=''){let au=null,n=0;const inst=matchMedia('(display-mode: standalone)').matches,sharing=YTP.phone();
+ V.innerHTML=`<h1>Find a song</h1><p>Type the name of any song, or paste a link from YouTube or YouTube Music.</p>
+ <form id="ff" class="row"><input type="search" id="fq" value="${esc(q)}" placeholder="Song and artist, or a link" aria-label="Song and artist, or a link" enterkeyhint="search" autocomplete="off" style="flex:1;min-width:220px"><button class="go" id="fg">Search</button></form>
+ <div id="fs" role="status"></div><div id="fr" class="list"></div><div id="fo"></div>
+ ${sharing?`<details class="tip"><summary>Bring a song straight from YouTube Music</summary><p>${inst?'In YouTube Music, open a song, press Share, and choose Play by ear. The song opens here, ready to listen to.':'First add Play by ear to the tablet: open Chrome’s menu at the top right, choose “Add to Home screen”, and then “Install”. After that, open a song in YouTube Music, press Share, and choose Play by ear. Your progress stays as it is.'}</p></details>`:''}
+ <details class="tip"><summary>${key()?'YouTube’s own results are shown here':'See YouTube’s own results here'}</summary>${key()?'<p>The app searches YouTube with your key, up to 100 times a day. The key is kept in this browser only.</p><div class="row"><button id="fkx">Remove the key</button></div>':`<p>Without a key, the names come from Apple’s music catalogue, and the song then plays in YouTube. With a free key from Google, you can search YouTube itself on this page and pick the exact video.</p><ol><li>Open <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">the YouTube page of Google Cloud</a>, sign in, and press Enable.</li><li>Open <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials</a>, press “Create credentials”, and choose “API key”.</li><li>Under the key’s restrictions, choose “Websites” and add ${esc(location.origin)}/*. Under the API restrictions, choose “YouTube Data API v3”. Nobody can then use the key elsewhere.</li><li>Copy the key and paste it here.</li></ol><div class="row"><input type="password" id="fk" aria-label="Your YouTube key" autocomplete="off" style="flex:1;min-width:220px;min-height:46px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;font:inherit;color:inherit;background:var(--panel)"><button id="fks">Keep this key</button></div>`}</details>`;
+ const say=t=>{const e=$('#fs');if(e)e.innerHTML=t?`<p>${t}</p>`:''},quiet=()=>{if(au){au.pause();au=null}V.querySelectorAll('[data-h]').forEach(b=>b.textContent='Hear a bit')};setLeave(quiet);
+ const show=L=>{$('#fr').innerHTML=L.map((x,i)=>{const k=known(x.t,x.by,x.vid);return `<div class="item found"><img src="${esc(x.pic||'')}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div><b>${esc(x.t)}</b><p class="mut">${esc([x.by,x.len].filter(Boolean).join(', '))}${x.vid&&x.here===false?'. Plays only in YouTube':''}${k?'. Already in your songs':''}</p></div><div class="end">${x.hear?`<button data-h="${i}">Hear a bit</button>`:''}<button class="go" data-i="${i}">${k?'Open it':'Bring it in'}</button></div></div>`}).join('');
+  $('#fr').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.i!=null){quiet();return bring(L[+b.dataset.i])}const was=b.textContent==='Stop';quiet();if(was)return;hush();au=new Audio(L[+b.dataset.h].hear);b.textContent='Stop';au.onended=quiet;au.play().catch(()=>{quiet();say('That sample could not be played.')})}};
+ const others=t=>{$('#fo').innerHTML=t?`<p class="mut">Not the right one? Look in <a href="https://music.youtube.com/search?q=${encodeURIComponent(t)}" target="_blank" rel="noopener">YouTube Music</a> or <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(t)}" target="_blank" rel="noopener">YouTube</a>. Press Share there, copy the link, and paste it above.</p><div class="row"><button id="fb">Use the name I typed</button></div>`:'';on('fb',()=>bring({t,by:''}))};
+ const search=async raw=>{const me=++n,t=(raw||'').trim();quiet();$('#fr').innerHTML='';$('#fo').innerHTML='';if(!t){say('');return}args=[t];
+  const link=t.match(/(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\/\S+/i),vid=link&&YTP.idOf(link[0]);
+  if(link){if(!vid){say('That link does not lead to one song. Open the song itself, press Share, and copy the link from there.');return}say('Looking up the song…');let x;try{x=await fromLink(vid)}catch(e){x={t:t.replace(link[0],'').trim()||'A song from YouTube',by:''}}if(me!==n||view!=='find')return;say('');show([{...x,vid}]);return}
+  say('Searching…');try{let L,note='';if(key())try{L=await tube(t)}catch(e){note=/quota|rateLimit/i.test(e.why)?'You have used today’s YouTube searches, so these names come from Apple’s catalogue.':e.code?'YouTube did not accept the key, so these names come from Apple’s catalogue. Check the key’s restrictions, or remove it below.':''}
+   L=L||await catalogue(t);if(me!==n||view!=='find')return;say(L.length?note:'Nothing was found under that name. Check the spelling, or add the artist.');show(L);others(t)}
+  catch(e){if(me!==n||view!=='find')return;say('The search did not get through. Check the internet connection, and try again in a minute.');others(t)}};
+ $('#ff').onsubmit=e=>{e.preventDefault();$('#fq').blur();search($('#fq').value)};
+ on('fks',()=>{const k=$('#fk').value.trim();if(!/^[\w-]{30,60}$/.test(k)){say('That does not look like a Google key. It is a row of about 39 letters and numbers.');return}localStorage.setItem(KEY,k);go('find',$('#fq').value)});on('fkx',()=>{localStorage.removeItem(KEY);go('find',$('#fq').value)});
+ if(q)search(q);else $('#fq').focus()}
+/* A song shared from another app arrives in the address. Android puts the link in the text, and sometimes in the title. */
+function shared(){const p=new URLSearchParams(location.search),t=['url','text','title'].map(k=>p.get(k)||'').join(' ').trim();if(!t)return null;history.replaceState(history.state,'',location.pathname);return t.match(/https?:\/\/\S*(?:youtube\.com|youtu\.be)\/\S+/i)?.[0]||t.slice(0,120)}
+return {page,tidy,known,bring,shared}})();
+window.FIND=FIND;
+SCREENS.find=q=>FIND.page(q);
+{const t=FIND.shared();if(t&&S.who)go('find',t)}
