@@ -253,7 +253,7 @@ const tune=()=>[{...melOne(0,[1,3,2,1]),q:'Find a short phrase by ear'}];
 const done=id=>!!P().wx?.[id];
 function show(o){const E=o.ex,tk=token;let i=0,j=0;const col=o.col||'violet';
  const quit=()=>{hush();onNote=null;labels=true;T=60;quiz=false;relabel();(P().wx??={})[o.id]=1;save();o.go()};
- const page=()=>{const e=E[i];j=0;V.innerHTML=`<p class="eyebrow ${col}">${o.t} · worked example ${E.length>1?`${i+1} of ${E.length}`:''}</p><h1>${e.q}</h1><p class="mut">${i?'Here is another one. Try to answer before each step appears.':(o.x?o.x+' ':'')+'The app answers this one for you and shows you how. Nothing is marked.'}</p><ol class="wx" id="wx"></ol><div id="wst"></div><div class="row wxr"><button class="go" id="wn"></button><button id="wh">Hear this step again</button><button id="wq">Go straight to the questions</button></div>`;
+ const page=()=>{const e=E[i];j=0;V.innerHTML=`<p class="eyebrow ${col}">${o.t} · worked example ${E.length>1?`${i+1} of ${E.length}`:''}</p><h1>${e.q}</h1><p class="mut">${i?o.lead2||'Here is another one. Try to answer before each step appears.':o.lead||(o.x?o.x+' ':'')+'The app answers this one for you and shows you how. Nothing is marked.'}</p><ol class="wx" id="wx"></ol><div id="wst"></div><div class="row wxr"><button class="go" id="wn"></button><button id="wh">Hear this step again</button><button id="wq">${o.skip||'Go straight to the questions'}</button></div>`;
   on('wh',()=>sound());on('wq',quit);on('wn',()=>{if(j<e.s.length-1){j++;step()}else if(i<E.length-1){i++;page();$('#main').scrollTop=0}else quit()});step()};
  const light=s=>{near.clear();(s.lit||[]).forEach(m=>lit.set(m,1));paint()};
  /* The keys named in a step stay lit after its sound has finished. */
