@@ -40,5 +40,5 @@ async function run(buf,{progress=()=>{},alive=()=>true}={}){const tf=BP.tf;await
    f2(a,b);f2(c,d);const at=(first+f)*MH-M/2;for(let i=0;i<M;i++){const p=at+i;if(p<0||p>=n22)continue;const q=w2[i]*g/2;out.voice[p]+=a[i]*q;out.bass[p]+=b[i]*q;out.rest[p]+=c[i]*q;out.mix[p]+=d[i]*q}await breathe()}
   progress((seg+1)/K)}
  return out}
-window.SPLIT={run,load};
+window.SPLIT={run,load,piece,fetchKept};
 })();

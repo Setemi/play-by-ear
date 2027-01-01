@@ -93,6 +93,9 @@ async function parts({voice,bass,rest,mix},poly){
 /* A singer slides into a note and off it. A short note one key away, joined to a longer one, is that slide, not a note of the tune. */
 function slides(L){const out=[];for(const n of L){const p=out[out.length-1],near=p&&n.t-(p.t+p.d)<.03&&Math.abs(n.m-p.m)===1;
   if(near&&p.d<.12&&n.d>1.3*p.d)out[out.length-1]={...n,t:p.t,d:n.t+n.d-p.t,a:Math.max(n.a,p.a)};else if(near&&n.d<.12&&p.d>1.3*n.d)p.d=n.t+n.d-p.t;else out.push({...n})}return out}
-const api={parts,slides,outer,plan,pitch,notes,tuning,FPS,HOP};
+/* The same parts for a piano alone, out of all its notes: the top line is the tune and the lowest line is the bass. */
+function pianoParts(all){const t=new Set(outer(all.map((n,i)=>({...n,i})),1,{from:55}).map(n=>n.i)),b=new Set(outer(all.map((n,i)=>({...n,i})),-1,{to:59,leap:.03,cover:1}).map(n=>n.i));
+ return all.map((n,i)=>t.has(i)&&!(b.has(i)&&n.m<60)?{...n,h:'R',p:'t'}:b.has(i)?{...n,h:'L',p:'b'}:{...n,h:n.m<60?'L':'R',p:'m'})}
+const api={parts,pianoParts,slides,outer,plan,pitch,notes,tuning,FPS,HOP};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TRACK=api;
 })(typeof window!=='undefined'?window:globalThis);
