@@ -1,45 +1,14 @@
 'use strict';
-/* Daily technique: scales with their fingering, and the pedal. Loaded before app.js, whose helpers are used only when a function here runs. */
+/* Daily technique: the pedal, and songs that come back. The scales are in scales.js. Loaded before app.js, whose helpers are used only when a function here runs. */
 const today=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
 /* The pedal: cable first, or the space bar or a button on the screen. pedals is an array while a drill is listening. */
 let pedalDown=false,pedals=null,onPedal=null;
 function pedal64(on){if(on===pedalDown)return;pedalDown=on;if(pedals&&ac)pedals.push([on,ac.currentTime-(ac.outputLatency||ac.baseLatency||0)]);onPedal&&onPedal(on)}
 const TRAIN=(()=>{
 const GAP=[0,1,2,5,12,30,60],KNOWN=3;
-/* [strength, day last practised, day of the last rise, speed]. A clean round raises the strength once a day. */
+/* [strength, day last practised, day of the last rise]. A clean round raises the strength once a day. */
 const rise=(r,ok)=>{const d=today();if(!ok)r[0]=Math.max(0,r[0]-1);else if(r[2]!==d){r[0]=Math.min(6,r[0]+1);r[2]=d}r[1]=d;return r};
-const HAND={R:'right hand',L:'left hand',B:'both hands'};
-const rec=x=>P().scl[x.id],str=x=>rec(x)?.[0]||0;
-const it=(k,mi,h)=>({k,mi,h,id:k+(mi?'m':'M')+h});
-const minorOk=()=>knows('The raised note in minor keys');
-/* Both hands together come when each hand is known alone, and a minor scale comes after its major partner. */
-const open=()=>QUICK.reached().flatMap(k=>[0,...(minorOk()?[1]:[])].flatMap(mi=>{const a=it(k,mi,'R'),b=it(k,mi,'L');if(mi&&!(str(it(k,0,'R'))&&str(it(k,0,'L')))&&!rec(a))return[];return(str(a)>=KNOWN&&str(b)>=KNOWN||rec(it(k,mi,'B')))&&!(mic&&!midi)?[a,b,it(k,mi,'B')]:[a,b]}));
-function choose(skip){P().sclN??=0;const d=today(),a=open().filter(x=>x.id!==skip),seen=a.filter(rec),due=seen.filter(x=>rec(x)[1]<d&&d-rec(x)[1]>=GAP[str(x)]).sort((p,q)=>str(p)-str(q)||rec(p)[1]-rec(q)[1]),fresh=a.filter(x=>!rec(x)),weak=seen.filter(x=>str(x)<2).length;
- /* Repeats and new scales take turns, until several are still unsettled. */
- return fresh[0]&&weak<=4&&(!due[0]||P().sclN%2)?fresh[0]:due[0]||seen.sort((p,q)=>rec(p)[1]-rec(q)[1]||str(p)-str(q))[0]||it(0,0,'R')}
-const name=x=>(x.mi?MIN:MAJ)[x.k]+(x.mi?' minor':' major');
 const ready=()=>knows('Play a whole scale');
-/* A round is clean when every note was played, nearly all of them were on time, and at most one extra key was touched. */
-const clean=r=>r.miss===0&&r.extra<=1&&r.ok>=r.n*.8;
-function scale(pre){const p=P();K=null;const x=pre&&pre.id?pre:choose(),k=x.k,ns=x.mi?[6,7,8,9,10,11,12.5,13]:[1,2,3,4,5,6,7,8];fit(k,ns);relabel();
- const F=(x.mi?MFING:FING)[k],lh=deg(ns[0])-12>=LO?-12:0,off=x.h==='R'?[0]:x.h==='L'?[lh]:[0,-12],up=[0,1,2,3,4,5,6,7],path=[...up,6,5,4,3,2,1,0],hands=x.h==='B'?['R','L']:[x.h],fing=(h,i)=>F[h==='R'?0:1][i];
- const r0=rec(x),st={bpm:r0?.[3]||60};let run=false,j=0,slip=0,last=null,played=false;const tk=token;
- V.innerHTML=`<p class="eyebrow teal">Scale of the day</p><h1>${name(x)}, ${HAND[x.h]}</h1>${COURSE.map.line('scale',null)}<p>Play it up and then back down, one note for each click. ${x.h==='B'?'Your hands are one octave apart. Their thumbs do not cross at the same moment, so begin very slowly.':x.h==='R'?'Going up, pass your thumb under when a 1 follows a higher number. Coming down, bring the higher finger over your thumb.':'Going up, bring the higher finger over your thumb. Coming down, pass your thumb under.'}${x.mi?' The note just below home is raised. The course calls it sharp 5, and it gives the scale a strong pull home.':''}</p>
- ${BLOCKS.scaleSvg(k,x.mi,1)}<div class="scroll"><table class="ft"><tr><th>Note</th>${ns.map((n,i)=>`<td data-c="${i}"><b>${nn(deg(n))}</b></td>`).join('')}</tr>${hands.map(h=>`<tr><th>${h==='R'?'Right':'Left'} hand</th>${ns.map((n,i)=>`<td data-c="${i}">${fing(h,i)}</td>`).join('')}</tr>`).join('')}</table></div>
- <div id="say" role="status">Play it once without the clicks. The app follows you note by note. Then play it with the clicks.</div><div class="transport"><button id="hear">Hear it</button><button class="go" id="st">Play with the clicks</button><span class="tempo"><button id="m1" aria-label="Slower">−</button><b id="bp"></b><button id="m2" aria-label="Faster">+</button></span><button id="fi">Finish</button><button id="ot" class="sm">Another scale</button></div>
- <p class="mut">The app can hear your notes, but it cannot see your fingers. Say the finger numbers aloud the first few times.</p><details class="how"><summary><b>The scales you know</b><span>A scale counts as known after clean rounds on three different days.</span></summary><div style="margin-top:10px">${grid()}</div></details>`;
- const show=()=>{$('#bp').innerHTML=st.bpm+'<small>beats a minute</small>'},cur=i=>V.querySelectorAll('[data-c]').forEach(e=>e.classList.toggle('cur',+e.dataset.c===i)),ev=c=>path.flatMap((s,i)=>[...off.map((o,q)=>({m:deg(ns[s])+o,t:i,d:i===14?2:.95,v:.65,h:hands[q]==='L'?'L':undefined})),...(c?[{k:i%4?1:2,t:i,d:1}]:[])]);show();cur(0);const kw=$('#kw');if(kw.scrollWidth>kw.clientWidth)kw.scrollLeft=KE[Math.max(LO,Math.min(...ns.map(deg))+Math.min(...off))].offsetLeft-24;
- const keep=ok=>{const r=p.scl[x.id]||(p.scl[x.id]=[0,0,0,60]);played=true;rise(r,ok);r[3]=st.bpm;if(ok)kdone(x.mi?'minor':'scale',k);save()};
- const stop=()=>{run=false;hush();cur(0);j=slip=0;last=null;$('#st').textContent='Play with the clicks'};
- on('hear',()=>{stop();play(ev(),st.bpm,{beat:b=>cur(path[b]??0)})});on('m1',()=>{stop();st.bpm=Math.max(40,st.bpm-4);show()});on('m2',()=>{stop();st.bpm=Math.min(144,st.bpm+4);show()});
- on('st',async()=>{if(run)return stop();stop();run=true;$('#st').textContent='Stop';$('#say').textContent='Wait for four clicks, and then begin.';if(!await play([0,1,2,3].map(i=>({k:i?1:2,t:i,d:1})),st.bpm,{keep:1}))return;const H=hits=[],t0=nextAt,b=60/st.bpm;
-  if(!await play([...Array(16)].map((_,i)=>({k:i%4?1:2,t:i,d:1})),st.bpm,{keep:1,beat:i=>cur(path[i]??0)}))return;await sleep(350);if(!run||tk!==token)return;const r=timing(path.flatMap((s,i)=>off.map(o=>[deg(ns[s])+o,t0+i*b])),H);stop();
-  if(!H.length){$('#say').textContent=mic&&!midi?'The microphone cannot check timing while the clicks are sounding. Play the scale without the clicks, and the app will check the notes.':'No notes were heard. Play on the keys below, or connect your piano by cable.';return}
-  const ok=clean(r);keep(ok);if(ok){st.bpm=Math.min(144,st.bpm+4);p.scl[x.id][3]=st.bpm;save();show()}$('#say').innerHTML=`<span class="good">${timed(r)}</span> ${ok?'That was a clean round. The next one is a little faster.':advice(r)}`});
- onNote=m=>{if(run)return;const w=deg(ns[path[j]]);if(mod(m-w,12)===0){last=m;if(++j===path.length){played=true;const ok=!slip;j=slip=0;cur(0);const one=mic&&!midi&&x.h!=='B';if(ok&&one)keep(true);$('#say').innerHTML=ok?`<span class="good">Every note was right, up and down.</span> ${one?'That counts as a clean round.':mic&&!midi?'The microphone cannot tell your hands apart, so connect a cable to have both hands marked.':'Now play it with the clicks.'}`:'You reached the end. Play it once more, slowly, without a slip.';last=null}else{cur(path[j]);$('#say').textContent=`Next is ${nn(deg(ns[path[j]]))}, with ${hands.map(h=>(hands.length>1?(h==='R'?'right ':'left '):'')+'finger '+fing(h,path[j])).join(' and ')}.`}}else if(x.h==='B'&&last!=null&&mod(m-last,12)===0)return;else{slip++;$('#say').textContent=`That was ${nn(m)}. Next is ${nn(w)}.`}};
- on('fi',()=>{/* A scale that could not be marked still takes its turn, so that the next one can come. */if(!p.scl[x.id])p.scl[x.id]=[0,today(),0,st.bpm];p.sclN=(p.sclN||0)+1;did('scale');end(played?'Your scale is done for today.':'You have not played this scale yet.',!played?'It will come back another day.':`Next time the app will choose the scale that needs you most. ${str(x)>=KNOWN?'You know '+name(x)+' with your '+HAND[x.h].replace('both hands','two hands')+'.':''}`,'scale')});on('ot',()=>{stop();const y=choose(x.id);token++;scale(y)});
- V.querySelectorAll('[data-sx]').forEach(b=>b.onclick=()=>{const[k2,m2,h2]=b.dataset.sx.split('.');stop();token++;scale(it(+k2,+m2,h2));$('#main').scrollTop=0})}
-function grid(){const ms=minorOk()?[0,1]:[0];return ms.map(mi=>`${mi?'<p style="margin:14px 0 4px"><b>Minor scales</b>, with the seventh note raised</p>':''}<div class="scroll"><table class="qt"><tr><th>Key</th><th>Right</th><th>Left</th><th>Both</th></tr>${RING.map(k=>`<tr><th>${(mi?MIN:MAJ)[k]}</th>${['R','L','B'].map(h=>{const s=Math.min(KNOWN,str(it(k,mi,h)));return`<td class="${s===KNOWN?'full':''}"><button class="sm" data-sx="${k}.${mi}.${h}" aria-label="${name(it(k,mi))}, ${HAND[h]}, ${s} of ${KNOWN} days">${s} of ${KNOWN}</button></td>`}).join('')}</tr>`).join('')}</table></div>`).join('')}
 
 /* ---- the pedal ---- */
 const PL=[['Your foot alone','The app plays the chords. You work only the pedal, and you hear what it does: if you hold it through a change, the chords blur, and if you lift it too long, the sound breaks.'],['Foot and left hand','Play the low note of each box yourself, and change the pedal just after each one.'],['Foot and both hands','Play the low note and the chord of each box, and change the pedal just after each one.']];
@@ -77,4 +46,4 @@ function again(id){const p=P(),s=songOf2(id);if(!s)return go('songs');const k=mo
  const w=i=>`Chord ${i+1} is ${rt(s.l[i])}, ${label(s.l[i],1)}: ${tri(s.l[i]).map(nn).join(' ')}.`;
  const begin=()=>{q=QUICK.ask(s.l.map(c=>({p:tri(c)})),ok=>{slots(99);const r=p.srv[id]||[0,0];p.srv[id]=[ok?Math.min(4,r[0]+(r[1]?1:0)):0,today()];save();$('#hint').hidden=true;$('#say').innerHTML=(ok?'<span class="good">You remembered all of it.</span> ':'<span class="good">You have it again.</span> It will come back in two days. ')+'Now play it through with both hands, and with the recording if you like.';$('#nx').hidden=false;$('#nx').innerHTML='<button class="go" id="fi">Finish</button><button id="op">Open the song page</button>';on('fi',()=>{did('song');end(esc(s.t)+' is still yours.','Songs you know come back from time to time, so that you always have something ready to play.','song')});on('op',()=>{did('song');go('song',id)})},{miss:(m,i,y)=>{slots(i);$('#say').textContent=(y==='note'?`That was ${nn(m)}. `:'')+w(i)+' Play it, and carry on.'},part:i=>{slots(i);$('#say').textContent=''}})};
  on('hint',()=>q.help());on('hear',()=>play(loopEv(s.l,s.feel||'block',0,{bp:nb,tri:s.tri,alt:s.alt}),Math.min(96,s.bpm||80),{dark:1}));begin()}
-return{scale,pedal,part,ready,choose,clean,judge,rise,due,learned,again,open,it}})();
+return{pedal,part,ready,judge,rise,due,learned,again}})();
