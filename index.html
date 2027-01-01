@@ -133,6 +133,8 @@ section{margin:30px 0}
 @media(prefers-reduced-motion:no-preference){body.playing .wave rect{animation:wv .9s ease-in-out infinite alternate}.wave rect:nth-child(2){animation-delay:.15s}.wave rect:nth-child(3){animation-delay:.3s}.wave rect:nth-child(4){animation-delay:.45s}@keyframes wv{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
 .card,.item,.step{transition:transform .15s,box-shadow .15s,border-color .15s}.card:hover,.step:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(15,36,56,.12)}
 .prog i,.stg .bar i,.bars i{transition:width .6s ease}
+.chgo{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:flex-start}.chgo label{margin:6px 0 2px}.chgo .segs{margin:0 0 8px}.segs button.sel{background:var(--act);border-color:var(--act);color:var(--onact);font-weight:700}.chgm{margin:14px 0 18px}.tile.pri{border:2px solid var(--act)}.cpn{color:var(--act)!important;font-weight:600}.chgp{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:12px}.chgp .fig{margin:0}.chgk{border-collapse:collapse;margin:8px 0 16px}.chgk th,.chgk td{text-align:left;padding:8px 18px 8px 0;border-bottom:1px solid var(--line)}
+.chgh{font-size:clamp(20px,2.4vw,27px);margin-bottom:8px}.chgt{display:grid;gap:0}.chgt .qbar{margin:0 0 6px}.chgt p{display:flex;justify-content:space-between;margin:0 0 4px;max-width:none}.chgt b{font:800 24px/1.1 "Bricolage Grotesque",sans-serif}.chgb{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:8px;margin:10px 0}.chgb div{background:var(--panel);border:2px solid var(--line);border-radius:12px;min-height:74px;display:grid;place-content:center;text-align:center;padding:4px 2px}.chgb b{font:800 clamp(19px,2.5vw,28px)/1.1 "Bricolage Grotesque",sans-serif}.chgb i{font:600 13px/1.2 "Instrument Sans",sans-serif;font-style:normal}.chgb small{color:var(--mut);font-size:12.5px}.chgb .past{opacity:.45}.chgb .cur{background:var(--hit);border-color:var(--hit);color:#0f1d2b}.chgb .cur small{color:#0f1d2b}.chgb .nxt{border-color:var(--act)}.chgb .yes{border-color:var(--ok);background:var(--oksoft)}.chgb .no{border-color:var(--bad)}.chgd{max-width:220px}#v:has(.chgb)>*{animation:none}@media(max-width:600px){.chgb{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.chgb div{min-height:58px}.chgr{gap:6px}.chgr button{padding:8px 11px}}
 .slots .now{animation:pop .25s ease}@keyframes pop{from{transform:scale(.96)}to{transform:scale(1)}}
 .k{transition:background .08s}.k.on,.k.onl{animation:press .12s ease}@keyframes press{from{transform:translateY(2px)}to{transform:none}}
 #v>*{animation:fade .25s ease}@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
@@ -168,6 +170,7 @@ body.alongon #top,body.alongon #bar,body.alongon #set,body.alongon #v{display:no
 <script src="examples.js"></script>
 <script src="practice.js"></script>
 <script src="scales.js"></script>
+<script src="changes.js"></script>
 <script src="quick.js"></script>
 <script src="app.js"></script>
 <script src="chords.js"></script>
