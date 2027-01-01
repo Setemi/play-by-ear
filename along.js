@@ -23,7 +23,7 @@ function grid(times){const n=times.length,per=n>1?(times[n-1]-times[0])/(n-1):.5
  return {per,b(t){if(t<times[0])return (t-times[0])/per;if(t>=times[n-1])return n-1+(t-times[n-1])/per;let lo=0,hi=n-1;while(hi-lo>1){const m=(lo+hi)>>1;if(times[m]<=t)lo=m;else hi=m}return lo+(t-times[lo])/(times[hi]-times[lo])},
   t(b){if(b<=0)return times[0]+b*per;if(b>=n-1)return times[n-1]+(b-n+1)*per;const i=Math.floor(b);return times[i]+(b-i)*(times[i+1]-times[i])}}}
 const same=(a,b)=>!!a&&!!b&&a.r===b.r&&!!a.minor===!!b.minor;
-const name=x=>TX.pcName(x.r,M.key),full=x=>name(x)+(x.minor?' minor':'');
+const name=x=>TX.pcName(x.r,M.key,x),full=x=>name(x)+(x.minor?' minor':'');
 const tri=x=>[60+x.r,60+x.r+(x.minor?3:4),67+x.r],pcs=x=>tri(x).map(PC);
 const endOf=i=>M.bars[i+1]?M.bars[i+1].t:Math.min(M.len,G.t(M.bars[i].beat+(M.bars[i].beats||M.meter)));
 /* Where the music goes round: the bars the player chose, or the whole excerpt. */
