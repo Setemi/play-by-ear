@@ -152,7 +152,7 @@ const SONGS=[
 {id:'wowy',t:'With or Without You',by:'U2',s:2,part:'Nearly the whole song',l:[1,5,6,4],key:'D',tr:2,bpm:110,src:'chart'},
 {id:'loved',t:'Someone You Loved',by:'Lewis Capaldi',s:2,part:'Main loop',l:[1,5,6,4],key:'D flat',tr:1,bpm:110,src:'chart'},
 {id:'stand',t:'Stand by Me',by:'Ben E. King',s:2,part:'The whole song',l:[1,1,6,6,4,5,1,1],key:'A',tr:-3,bpm:120,src:'chart'},
-{id:'perfect',t:'Perfect',by:'Ed Sheeran',s:2,part:'Verse',tri:1,note:'Each beat splits into three. Try saying “one and a, two and a” as you count.',l:[1,6,4,5],key:'A flat',tr:-4,bpm:95,src:'chart',feel:'broken'},
+{id:'perfect',t:'Perfect',by:'Ed Sheeran',s:2,part:'Verse',tri:1,note:'Each beat splits into three. Try saying “one and a, two and a” as you count.',l:[1,6,4,5],key:'A flat',tr:-4,bpm:63,feel:'broken'},
 {id:'allofme',t:'All of Me',by:'John Legend',s:4,part:'Verse',l:[6,4,1,5],key:'A flat',tr:-4,bpm:120,src:'chart'},
 {id:'zombie',t:'Zombie',by:'The Cranberries',s:4,part:'The whole song',alt:{3:7},note:'You may hear 7 in the bass of the last chord. The band can put the middle note of chord 5 at the bottom. Chord 5 is still the right chord, and the app accepts either answer from your piano.',l:[6,4,1,5],key:'G, resting on E minor',tr:-5,bpm:84},
 {id:'believe',t:'Don’t Stop Believin’',by:'Journey',s:5,part:'Verse, simplified',l:[1,5,6,4,1,5,3,4],key:'E',tr:4,bpm:118,src:'chart'}
