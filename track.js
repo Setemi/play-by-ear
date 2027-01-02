@@ -77,19 +77,31 @@ const heard=r=>{let c=0;for(const v of r.m)if(v)c++;return c/r.m.length};
 /* The parts of a recording as notes. parts = {voice,bass,rest,mix} from split.js; poly(x) = every note in a sound (Basic Pitch).
    Each note: m pitch, t start, d length, a loudness, h hand, p part: 't' the tune, 'b' the bass, 'm' everything between them.
    A singer is there when the voice is loud enough for long enough; a piano or a string section leaves almost nothing in the voice. */
-async function parts({voice,bass,rest,mix},poly){
+/* lead(x, notes) = the tune when nobody sings (melody.js), or null. It fills the song between the sung lines, and all of a song without a singer. */
+const inGaps=(add,own,near=.12)=>{const L=[...own].sort((a,b)=>a.t-b.t),busy=[];for(const n of L){const p=busy[busy.length-1];if(p&&n.t-p[1]<1)p[1]=Math.max(p[1],n.t+n.d);else busy.push([n.t,n.t+n.d])}
+ const free=add.filter(n=>!busy.some(([a,b])=>n.t<b+near&&n.t+Math.min(n.d,.3)>a-near)).sort((a,b)=>a.t-b.t).map(n=>{const nx=busy.find(b=>b[0]>n.t);return nx&&n.t+n.d>nx[0]?{...n,d:nx[0]-n.t}:n}),out=[];
+ // a tune is more than a stray note: keep only what goes on for a while
+ let run=[];const end=()=>{const len=run.length?run[run.length-1].t+run[run.length-1].d-run[0].t:0;if(run.length>=3&&len>1||len>2.5)out.push(...run);run=[]};for(const n of free){if(run.length&&n.t-run[run.length-1].t-run[run.length-1].d>1.5)end();run.push(n)}end();return out};
+/* The top line of a band. Notes struck together are a chord behind the tune, so they count for little. (On a piano alone the tune is often struck with its chord.) */
+const behind=all=>outer(all.map(n=>{let c=0;for(const o of all)if(o!==n&&Math.abs(o.t-n.t)<.035)c++;return {...n,a:n.a*(c>1?.35:1),a0:n.a}}),1,{from:55,cover:.5,leap:.1}).map(n=>({...n,a:n.a0}));
+const COVER=.25;
+const spread=L=>L.reduce((s,n)=>s+n.d,0);
+async function parts({voice,bass,rest,mix},poly,lead=null){
  const rv=pitch(voice,{lo:40,hi:84,win:512,ref:mix,gate:.08,voicing:.7}),rb=pitch(bass,{lo:23,hi:64,win:1024,ref:mix,gate:.1,voicing:.7});
  const sung=heard(rv)>=.1&&share(voice,mix)>=.17,low=notes(bass,rb,{tune:tuning(rb.m)});let tune,base,all;
- if(sung){tune=slides(notes(voice,rv,{tune:tuning(rv.m)}));const own=heard(rb)>=.2;const x=new Float32Array(rest.length);for(let i=0;i<x.length;i++)x[i]=rest[i]+(own?0:bass[i]);all=await poly(x);base=own?low:outer(all,-1,{to:59,leap:.03,cover:1})}
- else{all=await poly(mix);tune=outer(all,1,{from:55});base=outer(all,-1,{to:59,leap:.03,cover:1});
+ if(sung){tune=slides(notes(voice,rv,{tune:tuning(rv.m)}));const own=heard(rb)>=.2;const x=new Float32Array(rest.length);for(let i=0;i<x.length;i++)x[i]=rest[i]+(own?0:bass[i]);all=await poly(x);{const L=lead&&await lead(mix,all)||behind(all);tune=[...tune,...inGaps(L,tune).map(n=>({...n,i:1}))].sort((a,b)=>a.t-b.t)}base=own?low:outer(all,-1,{to:59,leap:.03,cover:1})}
+ else{all=await poly(mix);base=outer(all,-1,{to:59,leap:.03,cover:1});
   // a bass player repeats what the lowest line of the whole already says; a pianist's left hand does not survive being taken out
-  let dur=0,hit=0;for(const n of base){dur+=n.d;for(const o of low)if(o.m===n.m)hit+=meet(n,o)}if(dur&&hit/dur>=.6)base=low;
+  let dur=0,hit=0;for(const n of base){dur+=n.d;for(const o of low)if(o.m===n.m)hit+=meet(n,o)}const band=dur&&hit/dur>=.6;if(band)base=low;
+  const len=mix.length/SR,L=lead?await lead(mix,all):null;tune=L&&spread(L)>.05*len?inGaps(L,[]):[];
+  // where the tune finder is not sure, the piano part keeps to the base chord: that is better than a wrong tune
+  if(!band&&spread(tune)<COVER*len)tune=outer(all,1,{from:55});else if(!L)tune=behind(all);
   tune=tune.filter(n=>!base.some(o=>o.m===n.m&&Math.abs(o.t-n.t)<.06))}
  // a low voice is written an octave higher, where the right hand plays it, as in printed songs
- const ms=tune.map(n=>n.m).sort((a,b)=>a-b),up=sung&&ms.length&&ms[ms.length>>1]<60?12:0;
+ const ms=tune.filter(n=>!n.i).map(n=>n.m).sort((a,b)=>a-b),up=sung&&ms.length&&ms[ms.length>>1]<60?12:0;
  const same=(n,L)=>L.some(o=>(o.m===n.m||Math.abs(o.t-n.t)<.07&&[12,19,24].includes(n.m-o.m)&&n.a<.5)&&meet(n,o)>.4*n.d);
  const mid=all.filter(n=>!same(n,tune)&&!same(n,base));
- return {sung,up,notes:[...tune.map(n=>({...n,m:n.m+up,h:'R',p:'t',...(up?{u:1}:{})})),...base.map(n=>({...n,h:'L',p:'b'})),...mid.map(n=>({...n,h:n.m<60?'L':'R',p:'m'}))].sort((a,b)=>a.t-b.t)}}
+ return {sung,up,notes:[...tune.map(n=>({...n,m:n.m+(n.i?0:up),h:'R',p:'t',...(up&&!n.i?{u:1}:{})})),...base.map(n=>({...n,h:'L',p:'b'})),...mid.map(n=>({...n,h:n.m<60?'L':'R',p:'m'}))].sort((a,b)=>a.t-b.t)}}
 /* A singer slides into a note and off it. A short note one key away, joined to a longer one, is that slide, not a note of the tune. */
 function slides(L){const out=[];for(const n of L){const p=out[out.length-1],near=p&&n.t-(p.t+p.d)<.03&&Math.abs(n.m-p.m)===1;
   if(near&&p.d<.12&&n.d>1.3*p.d)out[out.length-1]={...n,t:p.t,d:n.t+n.d-p.t,a:Math.max(n.a,p.a)};else if(near&&n.d<.12&&p.d>1.3*n.d)p.d=n.t+n.d-p.t;else out.push({...n})}return out}

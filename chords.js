@@ -30,34 +30,53 @@ function chroma(x){const N=8192,hop=2048,S=stft(x,N,hop),fps=SR/hop,C=[],B=[];co
   const c=new Float32Array(12),b=new Float32Array(12);for(let n=24;n<108;n++){const w=n<84?1:.5;c[n%12]+=s2[n]*w;if(n<=52)b[n%12]+=semi[n]}C.push(c);B.push(b)}return {C,B,fps}}
 /* Average the frames inside each beat. */
 function beatSync(frames,fps,times){return times.map((t,i)=>{const t1=times[i+1]??t+(t-(times[i-1]??t-.5));const a=Math.floor(t*fps),b=Math.max(a+1,Math.floor(t1*fps));const out=new Float32Array(12);let c=0;for(let f=a;f<b&&f<frames.length;f++){for(let k=0;k<12;k++)out[k]+=frames[f][k];c++}if(c)for(let k=0;k<12;k++)out[k]/=c;return out})}
+const COST=[.1,.2,.42];// what a change of chord costs: on the 1, in the middle of a bar, elsewhere
 const TEMPL=[];for(let r=0;r<12;r++){const M=new Float32Array(12),m=new Float32Array(12);M[r]=1;M[(r+4)%12]=.9;M[(r+7)%12]=.8;m[r]=1;m[(r+3)%12]=.9;m[(r+7)%12]=.8;TEMPL.push({r,minor:false,v:M},{r,minor:true,v:m})}
 const cos=(a,b)=>{let s=0,na=0,nb=0;for(let i=0;i<12;i++){s+=a[i]*b[i];na+=a[i]*a[i];nb+=b[i]*b[i]}return na&&nb?s/Math.sqrt(na*nb):0};
 const MAJP=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],MINP=[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
 function key(sumChroma){const corr=(a,b)=>{const ma=a.reduce((s,x)=>s+x,0)/12,mb=b.reduce((s,x)=>s+x,0)/12;let num=0,da=0,db=0;for(let i=0;i<12;i++){num+=(a[i]-ma)*(b[i]-mb);da+=(a[i]-ma)**2;db+=(b[i]-mb)**2}return num/Math.sqrt(da*db||1)};const all=[];for(let k=0;k<12;k++){const rot=p=>p.map((_,i)=>p[(i-k+12)%12]);all.push({s:corr(sumChroma,rot(MAJP)),tonic:k,minor:false},{s:corr(sumChroma,rot(MINP)),tonic:k,minor:true})}all.sort((a,b)=>b.s-a.s);const best={...all[0]};best.home=best.minor?(best.tonic+3)%12:best.tonic;best.second={...all[1]};best.second.home=best.second.minor?(best.second.tonic+3)%12:best.second.tonic;return best}
 /* One chord per beat: emission = template fit plus a bass bonus; a change costs, so chords hold. */
-function viterbi(BC,BB,keyInfo,changeCost=.18){const n=BC.length,S=TEMPL.length,em=[];for(let i=0;i<n;i++){const row=new Float32Array(S);const bass=BB[i];let bmax=0,bpc=-1;for(let k=0;k<12;k++)if(bass[k]>bmax){bmax=bass[k];bpc=k}
+function viterbi(BC,BB,keyInfo,changeCost=.18){const at=Array.isArray(changeCost)?changeCost:null;const n=BC.length,S=TEMPL.length,em=[];for(let i=0;i<n;i++){const row=new Float32Array(S);const bass=BB[i];let bmax=0,bpc=-1;for(let k=0;k<12;k++)if(bass[k]>bmax){bmax=bass[k];bpc=k}
   for(let s=0;s<S;s++){const T=TEMPL[s];let e=cos(BC[i],T.v);if(bpc>=0){if(bpc===T.r)e+=.12;else if(bpc===(T.r+7)%12||bpc===(T.r+(T.minor?3:4))%12)e+=.04}
    if(keyInfo){const iv=(T.r-keyInfo.home+12)%12,dia=T.minor?[2,4,9].includes(iv):[0,5,7].includes(iv)||(keyInfo.minor&&iv===4);if(dia)e+=.06}row[s]=e*8}em.push(row)}
  const D=[],P=[];D[0]=em[0];P[0]=null;for(let i=1;i<n;i++){const d=new Float32Array(S),p=new Int16Array(S);let bestPrev=-Infinity,bi=0;for(let s=0;s<S;s++)if(D[i-1][s]>bestPrev){bestPrev=D[i-1][s];bi=s}
-  for(let s=0;s<S;s++){const stay=D[i-1][s],move=bestPrev-changeCost*8;if(stay>=move){d[s]=stay+em[i][s];p[s]=s}else{d[s]=move+em[i][s];p[s]=bi}}D.push(d);P.push(p)}
+  for(let s=0;s<S;s++){const stay=D[i-1][s],move=bestPrev-(at?at[i]:changeCost)*8;if(stay>=move){d[s]=stay+em[i][s];p[s]=s}else{d[s]=move+em[i][s];p[s]=bi}}D.push(d);P.push(p)}
  let s=0;for(let k=0;k<S;k++)if(D[n-1][k]>D[n-1][s])s=k;const path=new Array(n);for(let i=n-1;i>=0;i--){path[i]=s;if(i>0)s=P[i][s]}return path.map(i=>TEMPL[i])}
 /* The whole analysis. */
-function analyse(x,opt={}){const bt=beats(x,opt.bpm);const {C,B,fps}=chroma(x);const BC=beatSync(C,fps,bt.times),BB=beatSync(B,fps,bt.times);
+/* A song comes back to the same bars again and again, while fills and other instruments change. So every bar is heard together with the bars most like it, its neighbours included:
+   what they share is the base progression, and what only one of them has fades. */
+function together(BC,BB,downs,n){const N=downs.length;if(N<6||WITH.k<1)return [BC,BB];const unit=v=>{let s=0;for(const q of v)s+=q*q;s=Math.sqrt(s)||1;return Array.from(v,q=>q/s)},U=BC.map(unit),V=BB.map(unit);
+ const like=(a,b)=>{const L=Math.min((downs[a+1]??n)-downs[a],(downs[b+1]??n)-downs[b]);let s=0;for(let i=0;i<L;i++){const p=downs[a]+i,q=downs[b]+i;for(let k=0;k<12;k++)s+=U[p][k]*U[q][k]*.7+V[p][k]*V[q][k]*.3}return L?s/L:0},S=[];
+ for(let a=0;a<N;a++){S.push(new Float32Array(N));for(let b=0;b<a;b++)S[a][b]=S[b][a]=like(a,b);S[a][a]=1}
+ const C=U.map(v=>[...v]),B=V.map(v=>[...v]);for(let a=0;a<N;a++){const c=[];for(let b=0;b<N;b++){if(b===a)continue;let s=0,w=0;for(let d=-WITH.r;d<=WITH.r;d++){const i=a+d,j=b+d;if(i<0||j<0||i>=N||j>=N)continue;const q=d?.6:1;s+=q*S[i][j];w+=q}s/=w;if(s>WITH.min)c.push([s,b])}
+  c.sort((x,y)=>y[0]-x[0]);const top=c.slice(0,WITH.k),L=(downs[a+1]??n)-downs[a];for(let i=0;i<L;i++)for(let k=0;k<12;k++){let u=U[downs[a]+i][k]*WITH.self,v=V[downs[a]+i][k]*WITH.self,w=WITH.self;for(const [q,b] of top){const p=downs[b]+i;if(p>=(downs[b+1]??n))continue;u+=U[p][k];v+=V[p][k];w++}C[downs[a]+i][k]=u/w;B[downs[a]+i][k]=v/w}}
+ return [C,B]}
+const WITH={k:5,r:1,min:.9,self:1.5};
+/* x: the sound (the whole recording, or better, the recording without the singer). opt.grid = {times, meter, downs} from beat.js: the beats, the beats in a bar, and which beats are a 1.
+   Without it the beat is found here, in fours. opt.seq = the chord of every beat, when it is known already. */
+function analyse(x,opt={}){const g=opt.grid,bt=g?{times:g.times,beat:(g.times[g.times.length-1]-g.times[0])/(g.times.length-1)}:beats(x,opt.bpm);if(g){const d=g.times.slice(1).map((t,i)=>t-g.times[i]).sort((a,b)=>a-b);bt.bpm=60/d[d.length>>1]}
+ const {C,B,fps}=chroma(x);let BC=beatSync(C,fps,bt.times),BB=beatSync(B,fps,bt.times);const n=bt.times.length,M=g?g.meter:4;
  const sum=new Float32Array(12);BC.forEach(c=>{for(let k=0;k<12;k++)sum[k]+=c[k]});let K=key(Array.from(sum));if(opt.key){K={...K,tonic:opt.key.tonic,minor:opt.key.minor,home:opt.key.minor?(opt.key.tonic+3)%12:opt.key.tonic,forced:true}}
- let seq=viterbi(BC,BB,K);
+ // chords change on the 1, sometimes in the middle of a bar, and hardly ever in between: a passing chord of another instrument must not count as one
+ let cost=.18;if(g){cost=new Array(n).fill(COST[2]);g.downs.forEach((d,i)=>{const L=(g.downs[i+1]??d+M)-d;cost[d]=COST[0];if(L===4&&d+2<n)cost[d+2]=COST[1]})}
+ if(g)[BC,BB]=together(BC,BB,g.downs,n);
+ let seq=opt.seq||viterbi(BC,BB,K,cost);
  // a second key estimate from the chords themselves, which is steadier than raw chroma
- const hist=new Array(12).fill(0);seq.forEach(c=>{hist[c.r]+=1;hist[(c.r+(c.minor?3:4))%12]+=.5;hist[(c.r+7)%12]+=.5});if(!opt.key){const K2=key(hist.map((v,i)=>v+sum[i]/Math.max(1,Math.max(...sum))));if(K2.tonic!==K.tonic||K2.minor!==K.minor){K={...K2};seq=viterbi(BC,BB,K)}}
- // bars: four beats; the bar line is where chords change most often and the bass lands
- const same=(a,b)=>a.r===b.r&&a.minor===b.minor,n=seq.length;let down=opt.down??0;if(opt.down==null){let best=-1;for(let d=0;d<4;d++){let s=0;for(let i=d;i<n;i+=4){if(i>0&&!same(seq[i],seq[i-1]))s+=1;const bass=BB[i];let bmax=0;for(let k=0;k<12;k++)bmax=Math.max(bmax,bass[k]);s+=.15*bmax/(Math.max(1e-6,Math.max(...BB.map(b=>Math.max(...b)))))}if(s>best){best=s;down=d}}}
- const bars=[];for(let s=down-4;s<n;s+=4){if(s+4<=0)continue;const idx=[0,1,2,3].map(k=>s+k).filter(i=>i>=0&&i<n);if(!idx.length)continue;const count=new Map();idx.forEach(i=>{const k=seq[i].r+(seq[i].minor?'m':'');count.set(k,(count.get(k)||0)+1)});
-  const first=idx.filter(i=>i-s<2),secondHalf=idx.filter(i=>i-s>=2),ch=i=>seq[i];const c1=first.length?ch(first[0]):null,c2=secondHalf.length?ch(secondHalf[0]):null;
-  const t=bt.times[Math.max(0,s)]-(s<0?-s*bt.beat:0);
-  if(c1&&c2&&!same(c1,c2)&&first.every(i=>same(seq[i],c1))&&secondHalf.every(i=>same(seq[i],c2)))bars.push({t,beat:s,beats:2,r:c1.r,minor:c1.minor},{t:t+2*bt.beat,beat:s+2,beats:2,r:c2.r,minor:c2.minor});
-  else{let top=null;for(const [k,v] of count)if(!top||v>top[1])top=[k,v];const c=seq[idx.find(i=>seq[i].r+(seq[i].minor?'m':'')===top[0])];bars.push({t,beat:s,beats:4,r:c.r,minor:c.minor})}}
- return {bpm:Math.round(bt.bpm*10)/10,beat:bt.beat,times:bt.times,key:K,seq,bars,down,sum:Array.from(sum)}}
+ const hist=new Array(12).fill(0);seq.forEach(c=>{hist[c.r]+=1;hist[(c.r+(c.minor?3:4))%12]+=.5;hist[(c.r+7)%12]+=.5});if(!opt.key){const K2=key(hist.map((v,i)=>v+sum[i]/Math.max(1,Math.max(...sum))));if(K2.tonic!==K.tonic||K2.minor!==K.minor){K={...K2};if(!opt.seq)seq=viterbi(BC,BB,K,cost)}}
+ const same=(a,b)=>a.r===b.r&&a.minor===b.minor;let down=opt.down??0,downs=g&&g.downs;
+ if(!g){// bars: four beats; the bar line is where chords change most often and the bass lands
+  if(opt.down==null){let best=-1;for(let d=0;d<4;d++){let s=0;for(let i=d;i<n;i+=4){if(i>0&&!same(seq[i],seq[i-1]))s+=1;const bass=BB[i];let bmax=0;for(let k=0;k<12;k++)bmax=Math.max(bmax,bass[k]);s+=.15*bmax/(Math.max(1e-6,Math.max(...BB.map(b=>Math.max(...b)))))}if(s>best){best=s;down=d}}}
+  downs=[];for(let i=down;i<n;i+=4)downs.push(i)}
+ down=downs[0]??0;
+ const tAt=b=>b<0?bt.times[0]+b*bt.beat:b<n?bt.times[b]:bt.times[n-1]+(b-n+1)*bt.beat,bars=[],edges=[...(down>0?[down-M]:[]),...downs,Math.max(n,(downs[downs.length-1]??0)+1)];if(edges.length>2&&edges[edges.length-1]-edges[edges.length-2]<M)edges[edges.length-1]=edges[edges.length-2]+M;
+ for(let e=0;e+1<edges.length;e++){const s=edges[e],len=edges[e+1]-s,idx=[];for(let i=Math.max(0,s);i<Math.min(n,s+len);i++)idx.push(i);if(!idx.length)continue;const t=tAt(s),vote=L=>{const c=new Map();L.forEach(i=>{const k=seq[i].r+(seq[i].minor?'m':'');c.set(k,(c.get(k)||0)+1)});let top=null;for(const [k,v] of c)if(!top||v>top[1])top=[k,v];return seq[L.find(i=>seq[i].r+(seq[i].minor?'m':'')===top[0])]};
+  const a=idx.filter(i=>i-s<2),b=idx.filter(i=>i-s>=2);
+  if(len===4&&a.length&&b.length&&!same(seq[a[0]],seq[b[0]])&&a.every(i=>same(seq[i],seq[a[0]]))&&b.every(i=>same(seq[i],seq[b[0]])))bars.push({t,beat:s,beats:2,at:0,r:seq[a[0]].r,minor:seq[a[0]].minor},{t:tAt(s+2),beat:s+2,beats:2,at:2,r:seq[b[0]].r,minor:seq[b[0]].minor});
+  else{const c=vote(idx);bars.push({t,beat:s,beats:len,at:0,r:c.r,minor:c.minor})}}
+ return {bpm:Math.round(bt.bpm*10)/10,beat:bt.beat,times:bt.times,key:K,seq,bars,down,downs,meter:M,sum:Array.from(sum)}}
 /* Song structure: cut the bars into 4-bar phrases, trying each of the four possible phrase starts, and group phrases that
    match in at least three quarters of their boxes, so that a small variation does not make a new progression. */
-function structure(bars,unitBeats){const boxes=[];bars.forEach(x=>{for(let k=0;k<x.beats/unitBeats;k++)boxes.push({...x,first:k===0})});const perBar=4/unitBeats,L=4*perBar;const sig=x=>x.r+(x.minor?'m':'');
+function structure(bars,unitBeats,meter=4){const boxes=[];bars.forEach(x=>{for(let k=0;k<Math.max(1,Math.round(x.beats/unitBeats));k++)boxes.push({...x,first:k===0})});const perBar=Math.max(1,Math.round(meter/unitBeats)),L=4*perBar;const sig=x=>x.r+(x.minor?'m':'');
  const build=off=>{const phrases=[];for(let i=off*perBar;i+L<=boxes.length;i+=L)phrases.push({start:i,boxes:boxes.slice(i,i+L),sigs:boxes.slice(i,i+L).map(sig)});
   const groups=[];phrases.forEach((p,i)=>{let g=groups.find(g=>g.sigs.filter((s,k)=>s===p.sigs[k]).length>=Math.ceil(L*.75));if(!g){g={sigs:p.sigs,boxes:p.boxes,count:0,where:[],members:[]};groups.push(g)}g.count++;g.where.push(i);g.members.push(p);p.group=g});
   // the group's chords are the most common chord in each box across its members
@@ -66,6 +85,6 @@ function structure(bars,unitBeats){const boxes=[];bars.forEach(x=>{for(let k=0;k
  let best=null;for(let off=0;off<4;off++){const r=build(off);if(!best||r.score>best.score)best=r}
  const progressions=best.groups.sort((a,b)=>b.count-a.count||a.where[0]-b.where[0]);best.phrases.forEach(p=>{p.key=p.group.key});
  return {boxes,phrases:best.phrases,progressions,off:best.off}}
-const api={analyse,structure,beats,chroma,key,viterbi,TEMPL};
+const api={analyse,structure,beats,chroma,key,viterbi,TEMPL,COST,WITH};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.CH=api;
 })(typeof window!=='undefined'?window:globalThis);
